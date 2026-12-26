@@ -3,7 +3,7 @@ namespace Annoter.Essais;
 /// Le paquet à donner, sans aucun code d'essai : l'app n'obéit à rien ni ne répond, tout se fait à la souris et se lit à l'écran.
 static partial class Program
 {
-    const string Nom = "Render Notes 2.8";
+    const string Nom = "Render Notes 2.9";
 
     static int Livre(string famille, string ou, string dossier)
     {
@@ -24,7 +24,16 @@ static partial class Program
             var numero = Images.NumeroALEcran();
             Fait("un rendu s'ouvre, l'image " + numero + " est à l'écran, entière");
             Image("4_rendu_ouvert");
-            Machine.Fermer(Machine.Fenetre(Nom));
+            var f = Machine.Fenetre(Nom);
+            var l = Machine.EcranWeb(famille).Append(System.Diagnostics.Process.GetProcessesByName("AnnoterRendus")[0].Id).ToArray();
+            double avant = Machine.Memoire(l);
+            Machine.Reduire(f);
+            Thread.Sleep(15000);
+            double apres = Machine.Memoire(l);
+            Machine.PleinEcran(f);
+            Appli.Attendre(() => Images.NumeroALEcran() == numero, 15, "réduite puis rouverte, elle ne montre pas la même image");
+            Fait($"réduite quinze secondes : {avant:0} Mo à l'écran, {apres:0} Mo réduite ; rouverte, l'image {numero} est de nouveau à l'écran");
+            Machine.Fermer(f);
             Appli.Attendre(() => Machine.Fenetre(Nom) == 0, 15, "l'app ne se ferme pas");
             Thread.Sleep(4000);
             Ouvrir("5_rouverte");

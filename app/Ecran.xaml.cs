@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Windows.ApplicationModel.DataTransfer.DragDrop.Core;
 using Windows.Storage;
@@ -46,8 +47,48 @@ public sealed partial class Ecran : Page
         c.NewWindowRequested += (_, e) => e.Handled = true;
         var depot = new Depot(Recevoir);
         CoreDragDropManager.GetForCurrentView().TargetRequested += (_, a) => a.SetTarget(depot);
+        Windows.UI.Xaml.Application.Current.EnteredBackground += async (_, e) => { var fin = e.GetDeferral(); try { await Dormir(); } finally { fin.Complete(); } };
+        Windows.UI.Xaml.Application.Current.LeavingBackground += async (_, _) => await Reveiller();
         c.Navigate(Site);
         Essai();
+    }
+
+    bool reduite;
+    int demandes, pauses;
+
+    /// Fenêtre réduite, et elle seule : une fenêtre recouverte ou sur un autre écran reste au premier plan pour Windows.
+    /// La page rend ses vidéos et ses images quand plus rien ne s'écrit ni ne se charge, puis son moteur est mis en pause.
+    async Task Dormir()
+    {
+        reduite = true;
+#if ESSAI
+        if (sansRepos) return;
+#endif
+        var c = Web.CoreWebView2;
+        try
+        {
+            while (Volatile.Read(ref demandes) > 0 || await c.ExecuteScriptAsync("typeof dormir==='function'&&(dort?true:(dormir(),false))") != "true")
+            {
+                await Task.Delay(100);
+                if (!reduite) return;
+            }
+            // le moteur refuse la pause tant que la fenêtre lui paraît visible
+            for (int i = 0; reduite && i < 20; i++, await Task.Delay(100))
+                try { if (await c.TrySuspendAsync()) { pauses++; return; } } catch (Exception e) when (e is COMException or InvalidOperationException) { }
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException) { } // l'écran web se ferme : plus rien à endormir
+    }
+
+    async Task Reveiller()
+    {
+        reduite = false;
+        var c = Web.CoreWebView2;
+        try
+        {
+            if (c.IsSuspended) c.Resume();
+            await c.ExecuteScriptAsync("typeof reveiller==='function'&&void reveiller()");
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException) { }
     }
 
     partial void Essai();
@@ -61,9 +102,7 @@ public sealed partial class Ecran : Page
     async void Repondre(CoreWebView2 c, CoreWebView2WebResourceRequestedEventArgs a)
     {
         var fin = a.GetDeferral();
-#if ESSAI
-        Interlocked.Increment(ref enCours);
-#endif
+        Interlocked.Increment(ref demandes);
         try
         {
             var u = new Uri(a.Request.Uri);
@@ -79,9 +118,7 @@ public sealed partial class Ecran : Page
         finally
         {
             fin.Complete();
-#if ESSAI
-            Interlocked.Decrement(ref enCours);
-#endif
+            Interlocked.Decrement(ref demandes);
         }
     }
 

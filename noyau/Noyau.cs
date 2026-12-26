@@ -16,7 +16,7 @@ public sealed record Reponse(int Code, string Type, byte[] Corps, string? Plage 
 /// de Windows, `reglages` est le fichier où l'app garde ses réglages.
 public sealed partial class Noyau
 {
-    const string Version = "2.8";
+    const string Version = "2.9";
     const int Morceau = 2 << 20; // l'écran web lit chaque réponse d'un bloc : une vidéo part par morceaux
 
     static readonly byte[] page = Ressource("index.html");

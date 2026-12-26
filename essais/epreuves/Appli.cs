@@ -16,6 +16,9 @@ sealed class Appli(string famille, string titre)
     public (int largeur, int hauteur, double echelle) Page { get; private set; }
     nint Fenetre => Machine.Fenetre(titre);
 
+    public void Reduire() { Machine.Reduire(Fenetre); Appli.Attendre(() => Machine.Reduite(Fenetre), 5, "la fenêtre ne se réduit pas"); }
+    public bool EstDevant(nint f) => f == Fenetre;
+    public void Rouvrir() => Machine.Rouvrir(Fenetre);
     public void Devant() { Machine.PleinEcran(Fenetre); Thread.Sleep(1200); }
 
     /// Rend ce qu'il a fallu faire pour la lancer.

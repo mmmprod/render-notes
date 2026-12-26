@@ -29,7 +29,7 @@ Gratuit, code ouvert, sans compte. Rien ne sort de ton PC.
 
 ![Plusieurs prises cochées, prêtes à être jetées ensemble](docs/takes.jpg)
 
-Avance image par image, zoom à 100 %, flèches, dictée avec Windows + H, enregistrement automatique, et l'app se rouvre là où tu en étais. Elle s'ouvre en anglais : *Settings*, puis *Français*.
+Avance image par image, zoom à 100 %, flèches, dictée avec Windows + H, enregistrement automatique, et l'app se rouvre là où tu en étais. Réduite, elle lâche tes vidéos et s'endort ; elle se réveille sur la même image. Elle s'ouvre en anglais : *Settings*, puis *Français*.
 
 ## Installer
 

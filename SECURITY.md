@@ -14,6 +14,6 @@ Please report a vulnerability privately: **Security** tab, then **Report a vulne
 - Built by GitHub Actions from the tagged code, with actions pinned to exact versions. Building has no write access to the repository; a separate step publishes.
 - Signed with a certificate made for that single build. Its key cannot be exported and disappears with the machine.
 - The installer trusts that certificate only while it installs, then removes it. The release is not published if the certificate is still trusted afterwards.
-- Each zip carries a proof of origin: `gh attestation verify RenderNotes-2.8.zip --repo mmmprod/render-notes`.
+- Each zip carries a proof of origin: `gh attestation verify RenderNotes-2.9.zip --repo mmmprod/render-notes`.
 
 Because every build has its own certificate, an update comes from this page only: the app never updates itself.

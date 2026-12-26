@@ -30,7 +30,20 @@ static unsafe partial class Machine
 
     public static nint Fenetre(string titre) => FindWindowW("ApplicationFrameWindow", titre);
     public static void PleinEcran(nint f) { ShowWindow(f, 3); SetForegroundWindow(f); }
+    public static nint DevantNous() => GetForegroundWindow();
+    public static void Garer() => SetCursorPos(1, 540);
+    public static void Reduire(nint f) => ShowWindow(f, 6);
+    public static void Rouvrir(nint f) { ShowWindow(f, 9); SetForegroundWindow(f); }
+    public static bool Reduite(nint f) => IsIconic(f);
     public static void Fermer(nint f) => PostMessageW(f, 0x10, 0, 0);
+
+    /// La mémoire que ces programmes tiennent pour eux seuls, en Mo : la colonne « Mémoire » du Gestionnaire des tâches.
+    public static double Memoire(IEnumerable<int> pids)
+    {
+        using var q = new System.Management.ManagementObjectSearcher("SELECT IDProcess, WorkingSetPrivate FROM Win32_PerfRawData_PerfProc_Process");
+        var l = pids.ToHashSet();
+        return q.Get().Cast<System.Management.ManagementBaseObject>().Where(o => l.Contains(Convert.ToInt32(o["IDProcess"]))).Sum(o => Convert.ToDouble(o["WorkingSetPrivate"])) / 1048576;
+    }
 
     /// Réduit toutes les fenêtres, pour que rien ne cache l'app sur les captures.
     public static void ReduireTout() => ((dynamic)Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!).MinimizeAll();
@@ -153,6 +166,8 @@ static unsafe partial class Machine
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern nint FindWindowW(string classe, string? titre);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint f);
     [DllImport("user32.dll")] static extern bool ShowWindow(nint f, int n);
+    [DllImport("user32.dll")] static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] static extern bool IsIconic(nint f);
     [DllImport("user32.dll")] static extern bool PostMessageW(nint f, uint m, nint a, nint b);
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint f, int x, int y, int d, nint e);

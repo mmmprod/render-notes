@@ -59,6 +59,17 @@ static class Images
         return x.Size == y.Size ? Comparaison.Ecart(Points(x, out _), Points(y, out _)) : (false, "tailles différentes, " + x.Size + " et " + y.Size);
     }
 
+    /// Le même écran, à part les « bas » dernières lignes et l'arrondi de quelques points, invisible, qui change d'un dessin à l'autre.
+    public static (bool oui, string dit) Pareil(string a, string b, int bas)
+    {
+        using Bitmap x = new(a), y = new(b);
+        if (x.Size != y.Size) return (false, "tailles différentes");
+        byte[] p = Points(x, out int pas), q = Points(y, out _);
+        int n = 0, max = 0;
+        for (int i = 0; i < pas * (x.Height - bas); i++) { int d = Math.Abs(p[i] - q[i]); max = Math.Max(max, d); if (d > 3) n++; }
+        return (max <= 12 && n < 200, n + " valeurs diffèrent de plus de 3 sur 255, " + max + " au plus");
+    }
+
     /// Trois octets par point ; pas : octets par ligne.
     static byte[] Points(Bitmap b, out int pas)
     {

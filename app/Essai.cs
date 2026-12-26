@@ -40,7 +40,7 @@ partial class Ecran
             }
     }
 
-    int reprises, enCours;
+    int reprises;
 
     /// Un antivirus peut tenir un fichier tout neuf : sans reprise, l'app d'essai se tairait pour toujours.
     async Task<string> Insister(Func<Task<string>> f)
@@ -62,10 +62,16 @@ partial class Ecran
             "aller" => await Aller(l[0]),
             "disque" => Disque(l[0]),
             "bac" => await Task.Run(() => Bac(l[0])),
+            "repos" => Repos(l[0]),
             "ramasser" => await Web.CoreWebView2.CallDevToolsProtocolMethodAsync("HeapProfiler.collectGarbage", "{}"),
             _ => throw new ArgumentException("ordre inconnu : " + quoi)
         };
     }
+
+    bool sansRepos;
+
+    /// « non » : l'app réduite se comporte comme avant la 2.9, pour comparer. Rend le nombre de fois où son moteur a été mis en pause.
+    string Repos(string dit) { if (dit != "") sansRepos = dit == "non"; return pauses.ToString(); }
 
     volatile string etape = "";
 
@@ -76,7 +82,7 @@ partial class Ecran
         t.Tick += (_, _) => Noter("ecran");
         t.Start();
         battement = new(_ => Noter("fond"), null, 0, 1000);
-        void Noter(string f) { try { File.WriteAllText(Path.Combine(d, f + ".vie"), DateTime.Now.ToString("HH:mm:ss") + " " + etape + ", travaux en attente " + ThreadPool.PendingWorkItemCount + ", fils " + ThreadPool.ThreadCount + ", page " + Volatile.Read(ref enCours)); } catch (IOException) { } }
+        void Noter(string f) { try { File.WriteAllText(Path.Combine(d, f + ".vie"), DateTime.Now.ToString("HH:mm:ss") + " " + etape + ", travaux en attente " + ThreadPool.PendingWorkItemCount + ", fils " + ThreadPool.ThreadCount + ", page " + Volatile.Read(ref demandes)); } catch (IOException) { } }
     }
     System.Threading.Timer? battement;
 

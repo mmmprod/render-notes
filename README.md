@@ -29,7 +29,7 @@ Free, open source, no account. Nothing leaves your PC.
 
 ![Several takes ticked, ready to discard together](docs/takes.jpg)
 
-Frame-by-frame stepping, 100% zoom, arrows, dictation with Windows + H, automatic saving, and it reopens right where you left off. English and French, in Settings.
+Frame-by-frame stepping, 100% zoom, arrows, dictation with Windows + H, automatic saving, and it reopens right where you left off. Minimized, it lets go of your videos and goes to sleep; it wakes up on the same frame. English and French, in Settings.
 
 ## Install
 
@@ -53,7 +53,7 @@ Needs 64-bit Windows 10 (version 2004 or later) or Windows 11. To uninstall: Sta
 With the [GitHub command line](https://cli.github.com), this proves that the zip was built here, from this code:
 
 ```
-gh attestation verify RenderNotes-2.8.zip --repo mmmprod/render-notes
+gh attestation verify RenderNotes-2.9.zip --repo mmmprod/render-notes
 ```
 
 Found a security problem? See [SECURITY.md](SECURITY.md).

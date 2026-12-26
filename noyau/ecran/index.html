@@ -546,7 +546,9 @@ const ajouterDossier=async()=>{ const p=await choisir(); if(p&&!lieux.includes(p
 $('ajouterLieu').onclick=ajouterDossier
 
 /* ---------- ouverture ---------- */
-async function ouvrir(q){
+let ouvre=0
+async function ouvrir(q){ ouvre++; try{ await charger(q) }finally{ ouvre-- } }
+async function charger(q){
   let r
   try{
     await fermer()
@@ -554,7 +556,7 @@ async function ouvrir(q){
     r=await api('/api/open',{...q,win})
   }catch(e){toast(e.message,9000);if($('salle').hidden===false&&!cur)accueil();return}
   if(r.cancelled){ $('toast').hidden=true; if($('salle').hidden===false&&!cur) accueil(); return }
-  for(const v of document.querySelectorAll('#recents video')){v.removeAttribute('src');v.load()}
+  for(const m of document.querySelectorAll('#recents video,#recents img,#menage img')) vider(m) // la liste cachée ne garde rien : elle se refait au retour
   cur=r; $('accueil').hidden=$('menage').hidden=true; $('salle').hidden=false
   $('nom').textContent=r.name; $('nom').title=r.doc.file; document.title=r.name; $('infos').textContent=''
   $('toast').hidden=true; etat(''); cap=null; stroke=null; shown=0; want=null; busy=false; playing=false; off=saut=0; z=1; px=py=0
@@ -608,6 +610,28 @@ async function mesurer(){ // webm, mkv, mp4 fragmenté : cadence mesurée sur un
   let fps=d.length?1/d[d.length>>1]:24
   const std=[23.976,24,25,29.97,30,48,50,59.94,60].reduce((a,b)=>Math.abs(b-fps)<Math.abs(a-fps)?b:a); if(Math.abs(std-fps)/fps<.03) fps=std
   const n=Math.max(1,Math.round(el.duration*fps)); pts=Array.from({length:n},(_,i)=>i/fps); end=n/fps
+}
+
+/* ---------- fenêtre réduite : plus rien n'est chargé, et tout revient au même endroit ---------- */
+// L'app appelle dormir() quand Windows réduit sa fenêtre, jamais quand une autre la recouvre, et reveiller() quand elle revient.
+let veut=false, dort=null, repos=Promise.resolve()
+const vider=m=>{ m.removeAttribute('src'); if(m.tagName==='VIDEO') m.load() }
+const dormir=()=>{ veut=true; return suivant() }, reveiller=()=>{ veut=false; return suivant() }
+const suivant=()=>repos=repos.then(()=>veut?dort||endormir():dort&&lever()).catch(()=>{})
+async function endormir(){
+  if(ouvre) return; if(playing) pause(); if(isVideo()) await pose(); await flush(); if(!veut||ouvre||enCours||saveT) return // l'app redemande tant que quelque chose est en route
+  const d={r:cur,e:el&&el.getAttribute('src')?el:null,liste:[]}; dort=d
+  for(const m of document.querySelectorAll('video[src^="/media/"],img[src^="/media/"]')) if(m!==el){ d.liste.push([m,m.getAttribute('src')]); vider(m) }
+  if(d.e&&isVideo()){ want=ici(); busy=true; vider(d.e) } // l'image reste demandée : rien ne la dessine ni ne la change d'ici au retour
+}
+async function lever(){
+  const {r,e,liste}=dort, ici1=()=>cur===r&&el===e; dort=null
+  for(const [m,src] of liste) if(m.isConnected&&!m.hasAttribute('src')) m.src=src
+  if(!e||!ici1()||!isVideo()) return
+  apercevoir()
+  const bon=await new Promise(f=>{ e.onloadeddata=()=>f(true); e.onerror=()=>f(false); e.src='/media/'+r.id }); if(!ici1()) return
+  if(!bon){ ouvrir({path:r.doc.file,frame:ici()}); return } // le fichier est parti entre-temps : le message habituel le dit
+  e.playbackRate=+$('vitesse').value; busy=false; pompe()
 }
 
 /* ---------- lecture, image par image ---------- */

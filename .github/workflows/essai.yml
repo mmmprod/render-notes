@@ -97,7 +97,7 @@ jobs:
           & $env:RUNNER_TEMP\epreuves\Epreuves.exe $env:FAMILLE $PWD $env:RUNNER_TEMP\temoin.exe preuves @liste
           exit $LASTEXITCODE
         env:
-          LISTE: ${{ inputs.epreuves || (github.ref_name == 'essai-sondes' && 'dossier glisser=15') || '' }}
+          LISTE: ${{ inputs.epreuves || (github.ref_name == 'essai-sondes' && 'repos') || '' }}
           DUREE: ${{ inputs.duree || (github.ref_name == 'essai-30' && '30') || '0' }}
 
       # La même app, réinstallée avec la seule permission Internet : l'envoi doit alors passer, sinon le refus vu plus haut ne prouve rien.
@@ -136,7 +136,7 @@ jobs:
 
       # Les mêmes preuves, sur une branche à part : elle ne garde que le dernier essai.
       - name: Ranger les preuves
-        if: always()
+        if: always() && github.event.repository.private
         run: |
           $env:GIT_INDEX_FILE = "$env:RUNNER_TEMP\preuves.index"
           git -c core.autocrlf=false add --force preuves
