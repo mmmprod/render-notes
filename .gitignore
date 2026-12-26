@@ -1,0 +1,7 @@
+bin/
+obj/
+paquet/
+preuves/
+*.pfx
+*.cer
+*.exe

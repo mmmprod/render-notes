@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  IgnorableNamespaces="uap mp">
+
+  <Identity Name="AnnoterMesRendus.Essai" Publisher="CN=Essai AnnoterMesRendus" Version="2.7.0.0" />
+  <mp:PhoneIdentity PhoneProductId="6d0a1c0e-6b1f-4e0e-9c55-0f6d2f3f7a21" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
+
+  <Properties>
+    <DisplayName>Render Notes (test)</DisplayName>
+    <PublisherDisplayName>Essai</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+
+  <!-- Aucune permission demandée : ni Internet, ni accès large aux fichiers. Windows ne laisse à l'app
+       que son dossier privé et les dossiers que la personne lui donne dans la fenêtre de Windows. -->
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="Annoter.App">
+      <uap:VisualElements DisplayName="Render Notes (test)" Description="Annotate your renders frame by frame"
+        Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" BackgroundColor="#3a3a3a">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#3a3a3a" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+</Package>

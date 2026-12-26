@@ -1,0 +1,147 @@
+name: release
+
+# Builds the package people download, without any test code, installs it the way they will, opens it once,
+# and only then publishes it. A tag « v2.7 » publishes; the « candidate » branch does everything except publishing.
+on:
+  push:
+    tags: ['v*']
+    branches: [candidate]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
+        with:
+          vs-version: '[18.0,)'
+
+      - name: Version, read from the code
+        run: |
+          $v = [regex]::Match((Get-Content noyau\Noyau.cs -Raw), 'const string Version = "([\d.]+)";').Groups[1].Value
+          if (-not $v) { throw 'no version in Noyau.cs' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "tag $env:GITHUB_REF_NAME, code $v" }
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      # The key never leaves this machine and disappears with it: nobody, including the author, can sign anything else with it.
+      - name: Certificate, made here and thrown away with the machine
+        run: |
+          $c = New-SelfSignedCertificate -Type Custom -Subject 'CN=Annoter mes rendus' -KeyUsage DigitalSignature -KeyExportPolicy NonExportable -NotAfter (Get-Date).AddYears(5) -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          New-Item -ItemType Directory zip\files | Out-Null
+          Export-Certificate -Cert $c -FilePath zip\files\RenderNotes.cer | Out-Null
+          "THUMBPRINT=$($c.Thumbprint)" >> $env:GITHUB_ENV
+
+      - name: Public name
+        run: |
+          $f = 'app\Package.appxmanifest'
+          $m = Get-Content $f -Raw -Encoding utf8
+          foreach ($r in @('Name="AnnoterMesRendus.Essai"', 'Name="AnnoterMesRendus"', 1), @('CN=Essai AnnoterMesRendus', 'CN=Annoter mes rendus', 1), @('Render Notes (test)', "Render Notes $env:VERSION", 2), @('<PublisherDisplayName>Essai<', '<PublisherDisplayName>mmmprod<', 1)) {
+            if (($m.Split($r[0]).Count - 1) -ne $r[2]) { throw "expected $($r[2]) times: $($r[0])" }
+            $m = $m.Replace($r[0], $r[1])
+          }
+          Set-Content $f $m -Encoding utf8 -NoNewline
+
+      - name: Build the app, without the test code
+        run: |
+          msbuild app\AnnoterRendus.csproj /t:Restore /p:Configuration=Release /p:Platform=x64 /v:minimal /nologo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          msbuild app\AnnoterRendus.csproj /p:Configuration=Release /p:Platform=x64 /p:GenerateAppxPackageOnBuild=true /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxPackageDir=$env:GITHUB_WORKSPACE\paquet\ /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=$env:THUMBPRINT /v:minimal /nologo
+
+      - name: Build the test
+        run: dotnet build essais\epreuves -c Release -v minimal --nologo -o $env:RUNNER_TEMP\epreuves
+
+      - name: Check the package, then zip it
+        run: |
+          $m = Get-ChildItem paquet -Recurse -Include *.msix | Where-Object FullName -notmatch 'Dependencies' | Select-Object -First 1
+          New-Item -ItemType Directory opened | Out-Null
+          & $env:SystemRoot\System32\tar.exe -xf $m.FullName -C opened
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Content opened\AppxManifest.xml
+          if (Select-String -Path opened\AppxManifest.xml -Pattern 'Capabilit' -Quiet) { throw 'the package asks Windows for a permission' }
+          # a native program keeps its texts on two bytes: what only the test code contains must not be there
+          $b = [IO.File]::ReadAllBytes("$PWD\opened\AnnoterRendus.exe")
+          $t = [Text.Encoding]::Unicode.GetString($b)
+          $u = [Text.Encoding]::Unicode.GetString($b, 1, $b.Length - 1)
+          foreach ($x in 'ecran.vie', 'fond.vie') { if ($t.Contains($x) -or $u.Contains($x)) { throw "test code was left in: $x" } }
+          if (-not ($t.Contains('annoter.example') -or $u.Contains('annoter.example'))) { throw 'the check cannot read the texts of the program' }
+          Copy-Item $m.FullName zip\files\RenderNotes.msix
+          Get-ChildItem paquet -Recurse -Include *.msix, *.appx | Where-Object FullName -match 'Dependencies\\x64' | Copy-Item -Destination zip\files
+          Copy-Item installer\install.ps1 zip\files
+          Copy-Item 'installer\Install Render Notes.cmd' zip
+          Get-Content LICENSE, LICENSE-EXCEPTION.md | Set-Content zip\files\LICENSE.txt -Encoding utf8
+          Copy-Item THIRD-PARTY.md zip\files\THIRD-PARTY.txt
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive zip\* "dist\RenderNotes-$env:VERSION.zip"
+          "$((Get-FileHash "dist\RenderNotes-$env:VERSION.zip").Hash.ToLower())  RenderNotes-$env:VERSION.zip" | Set-Content dist\SHA256.txt
+          Get-Content dist\SHA256.txt
+
+      # From the zip, by the same script as everyone. The certificate must be gone before the app is opened.
+      - name: Install it from the zip, then open it
+        run: |
+          Expand-Archive "dist\RenderNotes-$env:VERSION.zip" $env:RUNNER_TEMP\downloaded
+          $trusted = "Cert:\LocalMachine\TrustedPeople\$env:THUMBPRINT"
+          if (Test-Path $trusted) { throw 'the certificate is already trusted: this would prove nothing' }
+          & cmd /c "`"$env:RUNNER_TEMP\downloaded\Install Render Notes.cmd`" < nul"
+          if ($LASTEXITCODE) { throw "the installer failed: $LASTEXITCODE" }
+          for ($i = 0; (Test-Path $trusted) -and $i -lt 40; $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path $trusted) { throw 'the certificate is still trusted after the installation' }
+          'certificate removed'
+          $p = Get-AppxPackage AnnoterMesRendus
+          if (-not $p) { throw 'the installer reported success, but the app is not there' }
+          $p | Format-List Name, Version, PackageFamilyName, SignatureKind, Status
+          Get-Process AnnoterRendus -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 3
+          & $env:RUNNER_TEMP\epreuves\Epreuves.exe livre $p.PackageFamilyName $PWD captures
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: captures
+          path: captures
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to create the release
+      id-token: write # to sign the proof of origin
+      attestations: write # to store it
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      # Lets anyone check that the zip was built here, from this code: gh attestation verify
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.zip
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Render Notes ${GITHUB_REF_NAME#v}" --generate-notes

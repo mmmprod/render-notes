@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Annoter</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- les projets Blender sont comprimés en zstd, que .NET 10 ne sait pas lire -->
+    <PackageReference Include="ZstdSharp.Port" Version="0.9.1" />
+    <EmbeddedResource Include="ecran/index.html" LogicalName="index.html" />
+  </ItemGroup>
+</Project>

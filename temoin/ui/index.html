@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Annoter les rendus</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23474747'/><path d='M23 9C16 4 6 9 7 17s12 11 17 5-1-15-12-14' fill='none' stroke='%23ffd21f' stroke-width='3.4' stroke-linecap='round'/></svg>">
+<style>
+/* Gris neutres sans dominante : l'entourage ne doit pas fausser le jugement des couleurs. Le jaune du crayon gras est réservé aux notes. */
+:root{--salle:#3a3a3a;--panneau:#474747;--creux:#2c2c2c;--trait:#5e5e5e;--texte:#f1f1f1;--sourd:#bdbdbd;--gras:#ffd21f;--alerte:#ff9c8a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--salle);color:var(--texte);font:15px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
+button,textarea,select{font:inherit;color:inherit}
+button{background:var(--panneau);border:1px solid var(--trait);border-radius:5px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button:hover{background:#555}
+button:disabled{opacity:.45;cursor:default}
+button.fort{background:var(--gras);border-color:var(--gras);color:#1d1d1d;font-weight:600}
+button.fort:hover{background:#ffe066}
+button.nu{background:none;border-color:transparent;color:var(--sourd);padding:4px 8px}
+button.nu:hover{color:var(--texte);background:#ffffff14}
+button[aria-pressed=true]{background:var(--texte);color:#222;border-color:var(--texte)}
+:focus-visible{outline:2px solid var(--gras);outline-offset:2px}
+h1,h2{font-family:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;font-weight:600;margin:0;line-height:1.2}
+.chiffres{font-family:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+
+#accueil,#menage{height:100%;overflow:auto;padding:36px clamp(20px,5vw,72px)}
+#accueil header,#menage header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:28px}
+#accueil h1,#menage h1{font-size:30px;margin-right:auto;min-width:0;overflow-wrap:anywhere}
+#accueil h2,#menage h2{font-size:18px;margin:28px 0 12px}
+#accueil .pli{font:inherit;background:none;border:0;padding:4px 8px 4px 0}
+#accueil .pli::before{content:"";display:inline-block;width:8px;height:8px;margin:0 12px 2px 3px;border:solid var(--texte);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+#accueil .pli[aria-expanded=true]::before{transform:rotate(45deg);margin-bottom:4px}
+#accueil .pli small{color:var(--sourd);font-weight:400;font-size:14px;margin-left:8px}
+.plus{margin-top:14px}
+#menage .sous{margin:-6px 0 14px;color:var(--sourd)}
+#accueil header p,#menage header p{flex-basis:100%;margin:-6px 0 0;color:var(--sourd)}
+body.depot::after{content:"Lâche ta vidéo ici";position:fixed;inset:14px;display:grid;place-content:center;border:3px dashed var(--gras);border-radius:8px;background:#2c2c2ce6;font-size:28px;pointer-events:none}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px 14px}
+.case{position:relative;min-width:0}
+.case .jeter{position:absolute;top:7px;right:7px;padding:2px 9px;font-size:13px;background:#2c2c2ce6;opacity:0}
+.case:hover .jeter,.case .jeter:focus-visible,.case .jeter.actif{opacity:1}
+.case .jeter.actif{background:var(--alerte);border-color:var(--alerte);color:#1d1d1d;font-weight:600}
+.case .avis{color:var(--alerte);font-size:13px;margin:4px 0 0;overflow-wrap:anywhere}
+.carte{display:block;width:100%;text-align:left;padding:0;border:0;background:none;white-space:normal;min-width:0}
+.carte:hover{background:none}
+.carte .vue{display:block;aspect-ratio:16/9;background:var(--creux);border-radius:4px;overflow:hidden;outline:2px solid transparent}
+.carte.vu .vue{outline:3px solid var(--gras)}
+.carte:hover .vue{outline-color:var(--texte)}
+.lot{background:var(--panneau);border-radius:5px;padding:10px;min-width:0}
+.lot .trois{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;height:92px;margin-bottom:8px}
+.lot img{width:100%;height:100%;object-fit:cover;border-radius:3px;background:var(--creux);min-height:0}
+.lot b{display:block;overflow-wrap:anywhere;font-weight:600}
+.lot small{display:block;color:var(--sourd);margin-bottom:8px;overflow-wrap:anywhere}
+.lot .rang .oui{background:var(--alerte);border-color:var(--alerte);color:#1d1d1d;font-weight:600}
+.lots{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+#detail .carte[aria-pressed=true]{background:none;color:var(--texte)}
+#detail .carte[aria-pressed=true] .vue{outline:3px solid var(--alerte)}
+#detail .carte[aria-pressed=true] img{opacity:.45}
+#barre{position:sticky;top:-36px;z-index:2;background:var(--salle);padding:12px 0;margin-bottom:12px}
+dialog{background:var(--panneau);color:var(--texte);border:1px solid var(--trait);border-radius:8px;width:min(640px,92vw);padding:22px 24px}
+dialog::backdrop{background:#0009}
+dialog h2{font-size:22px;margin-bottom:14px}
+dialog h3{font-size:16px;margin:20px 0 4px}
+dialog p{color:var(--sourd);margin:0 0 8px}
+dialog .chemin{display:flex;gap:8px;align-items:center;background:var(--creux);border-radius:5px;padding:7px 8px 7px 12px;margin-bottom:6px;user-select:text}
+dialog .chemin+.rang,#ouChercher+.rang{margin-top:14px}
+dialog .chemin span{margin-right:auto;overflow-wrap:anywhere}
+.carte video,.carte img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.carte b{display:block;margin-top:7px;font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.carte small{color:var(--sourd);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.carte .nb{color:var(--gras)}
+
+#salle{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 390px}
+#haut{grid-column:1/3;display:flex;gap:12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--trait)}
+#haut h1{font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#haut #infos{color:var(--sourd);white-space:nowrap;margin-right:auto}
+#etat{color:var(--sourd);white-space:nowrap}
+#etat.non{color:var(--alerte);white-space:normal}
+#scene{position:relative;overflow:hidden;cursor:crosshair;touch-action:none;min-height:0}
+#scene.main{cursor:grabbing}
+#scene video,#scene img{position:absolute;max-width:none}
+#scene canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#scene .plan{position:absolute;top:8px;z-index:1;padding:3px 9px;border-radius:4px;background:#1d1d1dcc;font-size:14px;pointer-events:none;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#plan1{left:8px}#plan2{left:calc(50% + 12px)}
+#attente{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--sourd);padding:30px;pointer-events:none}
+#bas{padding:10px 14px 12px;border-top:1px solid var(--trait);min-width:0}
+#piste{position:relative;height:38px;cursor:pointer;touch-action:none}
+#piste .rail{position:absolute;left:0;right:0;top:25px;height:6px;border-radius:3px;background:var(--creux)}
+#piste .fait{position:absolute;left:0;top:25px;height:6px;border-radius:3px;background:#9a9a9a}
+#piste .tete{position:absolute;top:18px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:var(--texte)}
+#piste .rep{position:absolute;top:0;height:20px;min-width:20px;padding:0 4px;transform:translateX(-50%);border-radius:10px;border:0;background:var(--gras);color:#1d1d1d;font-size:12px;font-weight:700;line-height:20px;text-align:center}
+#piste .duree{position:absolute;top:25px;height:6px;background:var(--gras);opacity:.75}
+#cmd button{padding:6px 10px}
+#cmd{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px}
+#cmd .chiffres{font-size:18px;margin:0 4px;min-width:245px}
+#cmd .chiffres span{color:var(--sourd);font-size:15px;margin-left:8px}
+#cmd .outils{margin-left:auto}
+#aide{color:var(--sourd);font-size:13px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+select{background:var(--panneau);border:1px solid var(--trait);border-radius:5px;padding:6px}
+
+#cote{grid-row:2/4;grid-column:2;background:var(--panneau);border-left:1px solid var(--trait);display:flex;flex-direction:column;min-height:0}
+#saisie{padding:14px;border-bottom:1px solid var(--trait)}
+#saisie .rang{gap:4px}
+#saisie .quand{font-size:17px;display:flex;align-items:center;gap:8px;min-height:32px;flex-wrap:wrap}
+#saisie .quand span{margin-right:auto}
+textarea{width:100%;background:var(--creux);border:1px solid var(--trait);border-radius:5px;padding:9px 10px;resize:none;user-select:text;display:block}
+textarea::placeholder{color:#a5a5a5}
+#saisie textarea{height:104px;margin:8px 0}
+#raccord{width:100%;margin-top:4px}
+#duo p{margin:6px 0 8px;color:var(--sourd)}
+#duo .rang{gap:5px}
+#duo .rang button{padding:3px 9px;font-size:14px;border-radius:14px}
+.rang{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rang .fort{margin-left:auto}
+#liste{overflow:auto;flex:1;padding:4px 14px 14px}
+#liste p{color:var(--sourd)}
+#bilan{padding:12px 14px 14px;border-top:1px solid var(--trait)}
+#bilan h2{margin-right:auto;font-size:17px}
+#globale{font-size:17px;white-space:nowrap}
+#globale .barre{font-size:19px;letter-spacing:1px;margin-right:6px;color:transparent;background:linear-gradient(90deg,var(--gras) var(--p),#7a7a7a var(--p));background-clip:text;-webkit-background-clip:text}
+#etoiles{margin-top:6px}
+/* Fenêtre basse : tout le panneau défile, la saisie reste en haut. */
+@media(max-height:780px){#cote{overflow:auto}#liste{flex:1 0 auto;overflow:visible}#saisie{position:sticky;top:0;z-index:1;background:var(--panneau)}}
+.critere{display:flex;align-items:center;color:var(--sourd)}
+.critere span{margin-right:auto}
+.critere button{background:none;border:0;padding:0 3px;font-size:19px;line-height:25px;color:#7a7a7a}
+.critere button.oui{color:var(--gras)}
+.critere i{font-style:normal;width:34px;text-align:right}
+#na{margin:4px 0 0;color:var(--sourd);font-size:13px}
+.critere button:hover,.critere button:has(~ button:hover){color:var(--texte)}
+#bilan #genre{width:100%;margin-top:8px}
+#bilan textarea{margin-top:8px}
+.note{padding:12px 0;border-bottom:1px solid var(--trait)}
+.note .rang{margin-bottom:6px;gap:6px}
+.note .num{background:var(--gras);color:#1d1d1d;font-weight:700;border-radius:11px;min-width:22px;height:22px;line-height:22px;padding:0 6px;text-align:center;font-size:13px}
+.note .aller{background:none;border:0;padding:2px 4px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--trait)}
+.note .oter{margin-left:auto}
+.note textarea{padding:6px 8px;min-height:36px;overflow:hidden}
+.note .duo{color:var(--sourd);margin:0 0 6px}
+.note .duo img{display:block;max-width:100%;max-height:170px;border-radius:4px;margin-bottom:6px}
+.note.ici textarea{border-color:var(--gras)}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--texte);color:#222;padding:10px 16px;border-radius:5px;max-width:560px;box-shadow:0 3px 14px #0007}
+</style>
+
+<main id="accueil">
+  <header><h1 id="question"></h1><button id="annulerRaccord">Annuler le raccord</button><button id="versReglages">Réglages</button><button id="versMenage">Faire le ménage</button><button class="fort" id="ouvrir">Charger une vidéo</button>
+    <p id="garde"></p>
+    <p>Ou glisse-la ici, de n'importe quel dossier. L'app en range une copie avec tes notes, là où Claude peut la lire. L'originale ne bouge pas.</p></header>
+  <div id="recents"><p>Recherche de tes derniers rendus…</p></div>
+</main>
+
+<main id="menage" hidden>
+  <header><h1>Faire le ménage</h1><button id="corbeille">Ouvrir la Corbeille</button><button id="finMenage">Retour</button>
+    <p>Rien ne part tout seul. Ce que tu jettes va dans la Corbeille de Windows : tu peux l'en ressortir tant que tu ne l'as pas vidée. La place se libère quand tu la vides.</p></header>
+  <div id="tas"></div>
+  <div id="detail" hidden>
+    <div id="barre" class="rang"><button id="finDetail">Tous les dossiers</button><button id="toutCocher">Tout cocher</button><span id="compte"></span><button class="fort" id="jeterChoix">Jeter</button></div>
+    <div class="grille" id="planche"></div>
+  </div>
+</main>
+
+<dialog id="reglages">
+  <h2>Réglages</h2>
+  <h3>Où l'app range tes notes et les vidéos chargées</h3>
+  <p>Tes notes suivent si tu changes. Choisis un dossier que Claude peut lire, sinon il te demandera l'accès.</p>
+  <div class="chemin"><span id="ouNotes"></span><button id="changerNotes">Changer</button></div>
+  <h3>Où l'app cherche tes vidéos et tes images</h3>
+  <p>Ces dossiers et tout ce qu'ils contiennent.</p>
+  <div id="ouChercher"></div>
+  <div class="rang"><button id="ajouterLieu">Ajouter un dossier</button><button class="nu" id="lieuxDepart">Revenir aux dossiers de départ</button><button class="fort" id="finReglages">Fermer</button></div>
+</dialog>
+
+<main id="salle" hidden>
+  <div id="haut">
+    <button id="retour">Autre rendu</button>
+    <h1 id="nom"></h1><span id="infos"></span>
+    <span id="etat" role="status"></span>
+    <button id="dossier">Dossier des notes</button>
+    <button id="copier">Copier pour Claude</button>
+  </div>
+  <div id="scene"><canvas></canvas><span class="plan chiffres" id="plan1" hidden></span><span class="plan chiffres" id="plan2" hidden></span><div id="attente"></div></div>
+  <div id="bas">
+    <div id="piste" role="slider" tabindex="0" aria-label="Position dans la vidéo"><div class="rail"></div><div class="fait"></div><div id="reperes"></div><div class="tete"></div></div>
+    <div id="cmd">
+      <span id="transport" class="rang">
+        <button id="lire" title="Espace">Lire</button>
+        <button id="m1s" title="Maj + flèche gauche">−1 s</button><button id="m1" title="Flèche gauche">−1 image</button>
+        <button id="p1" title="Flèche droite">+1 image</button><button id="p1s" title="Maj + flèche droite">+1 s</button>
+      </span>
+      <span class="chiffres" id="temps"></span>
+      <select id="vitesse" title="Vitesse de lecture"><option value="0.25">× 0,25</option><option value="0.5">× 0,5</option><option value="1" selected>× 1</option></select>
+      <button id="son" aria-pressed="false">Muet</button>
+      <span class="rang outils"><button id="zoom" title="Molette pour zoomer, clic droit pour déplacer, 0 pour revenir">Zoom 100 %</button>
+      <button id="tEntourer" aria-pressed="true" title="Touche E">Entourer</button><button id="tFleche" aria-pressed="false" title="Touche F">Flèche</button></span>
+    </div>
+    <div id="aide"></div>
+  </div>
+  <aside id="cote">
+    <div id="saisie">
+      <div class="quand chiffres"><span id="quand"></span><button class="nu" id="caler">Caler sur l'image affichée</button></div>
+      <button id="raccord" title="Touche R"></button>
+      <div id="duo" hidden><p id="guide"></p><div class="rang" id="soucis" role="group" aria-label="Ce qui cloche"></div></div>
+      <textarea id="texte" placeholder="Clique ou entoure l'endroit sur l'image, puis écris ce qui ne va pas. Windows + H pour dicter." aria-label="Ce qui ne va pas"></textarea>
+      <div class="rang"><button id="jusqua" title="Pour un défaut qui dure : va à l'image où il finit, puis clique">Dure jusqu'ici</button><button class="nu" id="defaire">Effacer le tracé</button><button class="fort" id="ajouter">Ajouter la note</button></div>
+    </div>
+    <div id="liste"></div>
+    <div id="bilan">
+      <div class="rang"><h2>Le rendu entier</h2><span id="globale" class="chiffres" role="status"></span></div>
+      <div id="etoiles"></div>
+      <p id="na" hidden>n/a : pas noté, ne compte pas dans la moyenne.</p>
+      <select id="genre" aria-label="Style du rendu"><option value="">Style</option></select>
+      <textarea id="raison" rows="2" placeholder="Ce qui te plaît, ce qui manque pour les 5 étoiles" aria-label="Raison de la note du rendu entier"></textarea>
+    </div>
+  </aside>
+</main>
+<div id="toast" hidden role="alert"></div>
+
+<script>
+'use strict'
+const $=id=>document.getElementById(id), win=Math.random().toString(36).slice(2)
+const scene=$('scene'), cv=scene.querySelector('canvas'), cx=cv.getContext('2d')
+let cur=null            // rendu ouvert
+let el=null             // <video> ou <img>
+let pts=[0], end=0, off=0, saut=0, marge=5e-4, W=1, H=1
+let shown=0, want=null, vise=0, busy=false, playing=false, waiters=[]
+let z=1, px=0, py=0, box={x:0,y:0,w:1,h:1}
+let tool='trace', stroke=null, cap=null
+let avant=null, box1=null, cotes=[] // raccord en cours : l'image du plan 1, sa place à l'écran, l'ordre des tracés
+
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+const clock=t=>{const m=Math.round(t*1000);return String(Math.floor(m/60000)).padStart(2,'0')+':'+String(Math.floor(m/1000)%60).padStart(2,'0')+'.'+String(m%1000).padStart(3,'0')}
+const isVideo=()=>cur&&cur.doc.kind==='video'
+let toastT
+function toast(m,ms=5000){($('reglages').open?$('reglages'):document.body).append($('toast'));$('toast').textContent=m;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').hidden=true,ms)}
+async function api(path,body,raw){
+  const r=await fetch(path,{method:body===undefined?'GET':'POST',body:raw?body:body===undefined?undefined:JSON.stringify(body)})
+  const j=await r.json(); if(!r.ok) throw Object.assign(new Error(j.error||'Erreur '+r.status),{code:r.status}); return j
+}
+
+/* ---------- accueil ---------- */
+async function accueil(){
+  const q=avant&&avant.cut; $('annulerRaccord').hidden=$('garde').hidden=!q; $('question').textContent=q?'Où est l\'autre plan ?':'Quel rendu on regarde ?'
+  $('garde').textContent=q?'Plan 1 gardé : '+ou(avant.kind,q)+', '+avant.name+'. Ouvre maintenant le rendu où se trouve l\'autre plan.':''
+  history.replaceState(null,'','/'); $('salle').hidden=$('menage').hidden=true; $('accueil').hidden=false; document.title='Annoter les rendus'
+  vus=''; await lister(); $('accueil').scrollTop=haut
+}
+let haut=0, combien={video:24,image:24}, plis=null
+// La liste se relit quand on revient sur la fenêtre : une vidéo téléchargée entre-temps y apparaît.
+let vus='', liste=false
+async function lister(){
+  if(liste) return; liste=true
+  let r; try{ if(!plis) plis=(await api('/api/settings')).folded; r=await api('/api/recents?video='+combien.video+'&image='+combien.image) }catch(e){ if(!vus) $('recents').textContent='Liste impossible à lire : '+e.message; return }finally{ liste=false }
+  const s=JSON.stringify(r); if(s===vus||$('accueil').hidden) return; vus=s
+  const zone=$('recents'); zone.textContent=''
+  for(const [k,titre] of [['video','Dernières vidéos'],['image','Dernières images']]){
+    if(!r[k].length) continue
+    const h=document.createElement('h2'), t=document.createElement('button'), g=document.createElement('div'), voir=document.createElement('button'); g.className='grille'
+    t.className='pli'; t.textContent=titre; const nb=document.createElement('small'); nb.textContent=r.total[k].toLocaleString('fr-FR'); t.append(nb); h.append(t)
+    voir.className='plus'; voir.textContent='Voir plus'; voir.onclick=()=>{ combien[k]+=48; lister() }
+    const pli=()=>{ t.setAttribute('aria-expanded',!plis[k]); g.hidden=!!plis[k]; voir.hidden=!!plis[k]||r.total[k]<=r[k].length }; pli()
+    t.onclick=()=>{ plis[k]=!plis[k]; pli(); api('/api/settings',{folded:{[k]:plis[k]}}).catch(e=>toast(e.message)) }
+    for(const it of r[k]){
+      const b=document.createElement('button'), c=document.createElement('div'); c.className='case'; b.className='carte'+(it.seen?' vu':''); b.title=it.dir+'\\'+it.name
+      const v=document.createElement('span'); v.className='vue'
+      const m=document.createElement(k==='video'?'video':'img')
+      if(k==='video'){m.preload='metadata';m.muted=true;m.src='/media/'+it.id+'#t=1'}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
+      v.append(m)
+      const n=document.createElement('b'); n.textContent=it.name
+      const s=document.createElement('small'); s.textContent=new Date(it.mod*1000).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', '+it.dir
+      b.append(v,n,s)
+      if(it.seen) s.textContent='Déjà vu, '+s.textContent
+      if(it.notes){const q=document.createElement('small');q.className='nb';q.textContent=it.notes+(it.notes>1?' notes':' note');b.append(q)}
+      b.onclick=()=>{ haut=$('accueil').scrollTop; ouvrir({id:it.id}) }; c.append(b,poubelle(it,c)); g.append(c)
+    }
+    zone.append(h,g,voir)
+  }
+  if(r.cut){const c=document.createElement('p');c.textContent='Beaucoup de dossiers à parcourir : un fichier rangé très profond peut manquer ici. Dans ce cas, passe par « Charger une vidéo ».';zone.append(c)}
+  if(!zone.firstChild) zone.innerHTML='<p>Aucune vidéo ni image dans les dossiers regardés. Charge un fichier avec le bouton jaune, glisse-le ici, ou ajoute un dossier dans « Réglages ».</p>'
+}
+
+// Jeter un fichier depuis la liste : l'app dit d'abord où il sert.
+function poubelle(it,c){ const b=document.createElement('button'); b.className='jeter'; b.textContent='Jeter'; let sur=false, t
+  const avis=m=>{ let a=c.querySelector('.avis'); if(!a){ a=document.createElement('p'); a.className='avis'; a.setAttribute('role','status'); c.append(a) } a.textContent=m; a.hidden=!m }
+  const non=()=>{ clearTimeout(t); sur=false; b.disabled=false; b.textContent='Jeter'; b.classList.remove('actif'); avis('') }
+  b.onclick=async()=>{ b.disabled=true; b.classList.add('actif')
+    try{
+      if(!sur){ b.textContent='Je vérifie…'; avis('Je regarde où il sert. La première fois, une minute au plus.'); const u=await api('/api/usage?id='+it.id); sur=true; b.disabled=false; b.textContent='Oui, à la Corbeille'
+        avis((u.reasons.length?'Attention : '+u.reasons.join(', ')+'.':u.partial?'Je ne l\'ai vu cité nulle part, mais je n\'ai pas pu lire tous tes textes.':'Il n\'est cité dans aucun de tes textes.')+(u.copies>1?' La copie de l\'app et l\'originale partent ensemble.':'')); t=setTimeout(non,12000); return }
+      clearTimeout(t); const q=await api('/api/throw',{ids:[it.id],twins:true}); if(q.error) throw new Error(q.error); toast('À la Corbeille : '+it.name); vus=''; lister()
+    }catch(e){ non(); toast(e.message,9000) } }
+  return b }
+
+/* ---------- ménage ---------- */
+const poids=n=>n>=1e9?(n/1e9).toLocaleString('fr-FR',{maximumFractionDigits:1})+' Go':Math.max(1,Math.round(n/1e6)).toLocaleString('fr-FR')+' Mo', images=n=>n.toLocaleString('fr-FR')+(n>1?' images':' image')
+let tas=null, plusTas=24
+async function menage(){
+  haut=$('accueil').scrollTop; $('accueil').hidden=true; $('menage').hidden=false; $('detail').hidden=true; $('tas').hidden=false
+  $('tas').innerHTML='<p>Je regarde toutes tes images et où elles servent. La première fois, ça peut prendre une minute ou deux.</p>'
+  try{ tas=await api('/api/menage') }catch(e){ $('tas').textContent='Impossible : '+e.message; return }
+  plusTas=24; montrerTas()
+}
+function montrerTas(){
+  const zone=$('tas'), pos=$('menage').scrollTop; zone.textContent=''; $('detail').hidden=true; zone.hidden=false
+  const dire=(b,m,c)=>{ const e=document.createElement(b); e.textContent=m; if(c) e.className=c; zone.append(e) }
+  const l=tas.groups.filter(g=>g.n), somme=l=>poids(l.reduce((a,g)=>a+g.size,0)), sur=l.filter(g=>g.safe), autres=l.filter(g=>!g.safe)
+  if(!l.length) return dire('p','Aucune image dans tes dossiers.')
+  if(sur.length){ dire('h2','Sans doute inutiles : '+somme(sur)); dire('p','Des suites de 20 images ou plus, citées dans aucun de tes textes, copilotes ou projets Blender, et pas touchées depuis 14 jours.','sous'); zone.append(lots(sur)) }
+  if(autres.length){ dire('h2','À regarder avant : '+somme(autres)); dire('p','Les plus lourds d\'abord. L\'app dit pourquoi elle hésite.','sous'); zone.append(lots(autres.slice(0,plusTas)))
+    if(autres.length>plusTas){ const b=document.createElement('button'); b.className='plus'; b.textContent='Voir plus, '+(autres.length-plusTas)+' dossiers'; b.onclick=()=>{plusTas+=48;montrerTas()}; zone.append(b) } }
+  if(tas.cut) dire('p','Tes dossiers sont très grands : tout n\'a pas pu être regardé.','sous')
+  if(tas.bad&&tas.bad.length) dire('p',(tas.bad.length>1?tas.bad.length+' textes ou projets n\'ont pas pu être lus':'Un texte ou projet n\'a pas pu être lu')+' : '+tas.bad.slice(0,3).join(', ')+'. Une image qui n\'est citée que là peut passer pour inutile.','sous')
+  $('menage').scrollTop=pos
+}
+function lots(l){ const z=document.createElement('div'); z.className='lots'
+  for(const g of l){ const c=document.createElement('div'); c.className='lot'; const t=document.createElement('div'); t.className='trois'
+    for(const i of g.seen){ const m=document.createElement('img'); m.loading='lazy'; m.alt=''; m.src='/media/'+i; t.append(m) }
+    const n=document.createElement('b'); n.textContent=g.dir; const s=document.createElement('small'); s.textContent=images(g.n)+', '+poids(g.size)+', '+new Date(g.mod*1000).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})
+    c.append(t,n,s); if(g.reason){ const w=document.createElement('small'); w.textContent=g.reason+'.'; c.append(w) }
+    const h=document.createElement('div'); h.className='rang'; const v=document.createElement('button'); v.textContent='Voir'; v.onclick=()=>voirDossier(g); h.append(v)
+    const k=g.n-g.held; if(k>0){ const j=document.createElement('button'), mot=g.held?(k>1?'Jeter les '+k+' autres':'Jeter l\'autre'):'Tout jeter'; j.textContent=mot
+      j.onclick=async()=>{ if(!j.dataset.sur){ j.dataset.sur=1; j.className='oui'; j.textContent='Oui, '+images(k)+' à la Corbeille'; setTimeout(()=>{ if(!j.disabled){ delete j.dataset.sur; j.className=''; j.textContent=mot } },5000); return }
+        j.disabled=v.disabled=true; j.textContent='En route pour la Corbeille…'; await jeter({group:g.id},g); montrerTas() }; h.append(j) }
+    c.append(h); z.append(c) }
+  return z }
+async function jeter(q,g){ try{ const r=await api('/api/throw',q); toast(r.error?(r.gone?images(r.gone)+' à la Corbeille. ':'')+r.error:images(r.gone)+' à la Corbeille.',r.error?12000:5000)
+    const l=await api('/api/menage/dossier?id='+g.id)||[]; g.n=l.length; g.size=l.reduce((a,x)=>a+x.size,0); g.held=l.filter(x=>x.hold).length; g.seen=[...new Set([0,l.length>>1,l.length-1])].filter(i=>l[i]).map(i=>l[i].id); vus=''; return l
+  }catch(e){ toast(e.message,12000) } }
+async function voirDossier(g){
+  let l; try{ l=await api('/api/menage/dossier?id='+g.id) }catch(e){ return toast(e.message) }
+  $('tas').hidden=true; $('detail').hidden=false; $('menage').scrollTop=0; const P=$('planche'), pris=new Set(); P.textContent=''
+  const compte=()=>{ const n=pris.size, servent=l.filter(x=>x.hold&&pris.has(x.id)).length; $('compte').textContent=g.dir+', '+images(l.length); $('jeterChoix').disabled=!n; $('jeterChoix').textContent=n?'Jeter '+images(n)+(servent?', dont '+servent+' qui '+(servent>1?'servent':'sert'):''):'Clique les images à jeter'
+    for(const b of P.children) b.setAttribute('aria-pressed',pris.has(b.dataset.id)); $('toutCocher').textContent=n?'Tout décocher':'Tout cocher' }
+  for(const x of l){ const b=document.createElement('button'); b.className='carte'; b.dataset.id=x.id; b.title=x.name; const v=document.createElement('span'); v.className='vue'; const m=document.createElement('img'); m.loading='lazy'; m.alt=''; m.src='/media/'+x.id; v.append(m)
+    const s=document.createElement('small'); s.textContent=x.name; b.append(v,s); if(x.reason){ const w=document.createElement('small'); w.className='nb'; w.textContent=x.reason; b.append(w) }
+    b.onclick=()=>{ if(!pris.delete(x.id)) pris.add(x.id); compte() }; P.append(b) }
+  $('toutCocher').onclick=()=>{ if(pris.size) pris.clear(); else for(const x of l) if(!x.hold) pris.add(x.id); compte() }
+  $('jeterChoix').onclick=async()=>{ $('jeterChoix').disabled=true; $('jeterChoix').textContent='En route pour la Corbeille…'; await jeter({ids:[...pris]},g); if(g.n) voirDossier(g); else montrerTas() }
+  compte()
+}
+$('versMenage').onclick=menage
+$('finMenage').onclick=()=>{ $('menage').hidden=true; accueil() }
+$('finDetail').onclick=()=>montrerTas()
+$('corbeille').onclick=()=>api('/api/bin',{}).catch(e=>toast(e.message))
+
+/* ---------- réglages ---------- */
+async function reglages(q){ let r; try{ r=await api('/api/settings',q) }catch(e){ return toast(e.message,9000) }
+  $('ouNotes').textContent=r.notes; $('lieuxDepart').hidden=!r.chosen; const z=$('ouChercher'); z.textContent=''
+  for(const p of r.places){ const d=document.createElement('div'); d.className='chemin'; const s=document.createElement('span'); s.textContent=p; const b=document.createElement('button'); b.textContent='Retirer'; b.disabled=r.places.length<2; b.onclick=()=>reglages({places:r.places.filter(x=>x!==p)}); d.append(s,b); z.append(d) }
+  if(r.warn) toast(r.warn,12000); if(!$('reglages').open) $('reglages').showModal(); lieux=r.places; if(q){ vus=''; lister() } }
+let lieux=[]
+const choisir=async()=>{ try{ return (await api('/api/folder',{})).path }catch(e){ toast(e.message) } }
+$('versReglages').onclick=()=>reglages()
+$('finReglages').onclick=()=>$('reglages').close()
+$('changerNotes').onclick=async()=>{ const p=await choisir(); if(p) reglages({notes:p}) }
+$('ajouterLieu').onclick=async()=>{ const p=await choisir(); if(p&&!lieux.includes(p)) reglages({places:[...lieux,p]}) }
+$('lieuxDepart').onclick=()=>reglages({places:[]})
+
+/* ---------- ouverture ---------- */
+async function ouvrir(q,f){
+  let r
+  try{
+    await fermer()
+    try{ r=await api('/api/open',{...q,win}) }catch(e){
+      if(!f||e.code!==404) throw e
+      toast('Chargement de '+f.name+'…',6e5)
+      const p=await api('/api/load?name='+encodeURIComponent(f.name),f,true); r=await api('/api/open',{path:p.path,win}); r.loaded=true
+    }
+  }catch(e){toast(e.message,9000);if($('salle').hidden===false&&!cur)accueil();return}
+  if(r.cancelled){ if($('salle').hidden===false&&!cur) accueil(); return }
+  for(const v of document.querySelectorAll('#recents video')){v.removeAttribute('src');v.load()}
+  cur=r; $('accueil').hidden=$('menage').hidden=true; $('salle').hidden=false
+  $('nom').textContent=r.name; $('nom').title=r.doc.file; document.title=r.name; $('infos').textContent=''
+  $('toast').hidden=true; etat(''); cap=null; stroke=null; shown=0; want=null; busy=false; playing=false; off=saut=0; z=1; px=py=0
+  for(const e of scene.querySelectorAll('video,img')) e.remove()
+  const v=isVideo(), id=r.id; el=document.createElement(v?'video':'img')
+  $('piste').hidden=$('transport').hidden=$('temps').hidden=$('vitesse').hidden=$('son').hidden=$('jusqua').hidden=$('caler').hidden=!v
+  $('aide').textContent=(v?'Espace : lire ou pause. Flèches : une image. Maj + flèches : une seconde. ':'')+'Molette : zoom. Clic droit : déplacer. R : raccord. Échap : sortir du texte. Ctrl + Z : effacer le tracé.'
+  $('attente').textContent='Chargement…'; scene.prepend(el)
+  try{
+    await new Promise((ok,ko)=>{ el[v?'onloadeddata':'onload']=ok; el.onerror=()=>ko(new Error('illisible')); if(v){el.preload='auto';el.playsInline=true;el.muted=$('son').getAttribute('aria-pressed')==='true'} el.src='/media/'+id })
+    W=el.videoWidth||el.naturalWidth; H=el.videoHeight||el.naturalHeight
+    if(!W) throw new Error('illisible')
+  }catch(e){ if(cur!==r) return
+    const c=r.info&&r.info.codec; $('attente').textContent='Cette fenêtre ne sait pas lire ce fichier'+(c?' (format '+c.trim()+')':'')+'. Réexporte-le en MP4 H.264, puis rouvre-le.'; el.remove(); el=null; rendre(); return }
+  if(cur!==r) return
+  if(v){
+    if(r.info&&r.info.pts&&r.info.pts.length){ pts=r.info.pts; end=r.info.end }
+    else{ $('attente').textContent='Mesure de la cadence…'; await mesurer() }
+    if(cur!==r) return
+    let ecart=end; for(let i=1;i<pts.length;i++) ecart=Math.min(ecart,pts[i]-pts[i-1]); marge=Math.max(5e-4,ecart/4) // les conteneurs arrondissent les instants
+    await caleDebut(); boucle(el); el.onended=()=>{ if(playing) aller(pts.length-1) } // sauter près de la fin déclenche aussi cet événement
+    el.playbackRate=+$('vitesse').value
+  }else{ pts=[0]; end=0 }
+  $('attente').textContent=''
+  const d=cur.doc; d.w=W; d.h=H; d.frames=pts.length; d.duration=v?end-pts[0]:0; d.fps=v?pts.length/(end-pts[0]):0
+  $('infos').textContent=W+' × '+H+(v?', '+(+d.fps.toFixed(3)).toLocaleString('fr-FR')+' i/s':'')
+  await reprendreRaccord(r); if(cur!==r) return
+  $('texte').value=d.draft?d.draft.text:''
+  cadrer(); if(v){ if(d.draft) aller(d.draft.frame); else aller(0) } rendre()
+  if(r.warn) toast(r.warn,15000); else if(r.loaded){ save(true); toast('Copie rangée avec tes notes. Claude pourra ouvrir la vidéo.') }
+}
+async function fermer(){ if(!cur) return; if(playing) pause(); await flush()
+  const b=cur.doc.draft; if(avant&&!avant.de){ // le plan 1 suit dans l'autre vidéo
+    if(b&&b.cut&&!b.marks.length){ const f=b.cut.file||cur.doc.file; Object.assign(avant,{de:cur,cut:b.cut,text:b.text,file:f,name:f.split(/[\\/]/).pop()}) } else avant=null }
+  cur=null; if(el){ if(el.tagName==='VIDEO'){el.removeAttribute('src');el.load()} el.remove(); el=null } }
+
+// Le navigateur peut décaler l'origine des temps : on lit l'instant réel de la première image.
+async function caleDebut(){ const m=await vue(()=>{el.currentTime=0.00001}); off=0; if(m!=null&&Math.abs(m-pts[0])>1e-3&&m<pts[Math.min(1,pts.length-1)]+1) off=m-pts[0] }
+// Résout quand le saut est fini ET que l'image voulue est peinte ; donne l'instant réel de la dernière image peinte.
+// Une image de la lecture peut encore arriver après la pause : on ne s'y fie pas.
+function vue(act,cible){ return new Promise(ok=>{ const e=el; let m=null, saut=false, fini=false
+  const f=()=>{if(!fini){fini=true;ok(m)}}, bon=()=>saut&&m!=null&&(cible==null||idx(m)===cible)
+  const g=(_,q)=>{ if(fini) return; m=q.mediaTime; if(bon()) f(); else e.requestVideoFrameCallback(g) }
+  e.requestVideoFrameCallback(g); e.addEventListener('seeked',()=>{saut=true;if(bon())f();else setTimeout(f,300)},{once:true}); setTimeout(f,4000); act() }) }
+async function mesurer(){ // webm, mkv, mp4 fragmenté : cadence mesurée sur une courte lecture
+  const t=[], son=el.muted; el.muted=true
+  await new Promise(ok=>{ const s=setTimeout(ok,2500); const f=(_,m)=>{t.push(m.mediaTime); if(t.length>=24){clearTimeout(s);ok()}else el&&el.requestVideoFrameCallback(f)}; el.requestVideoFrameCallback(f); el.play().catch(()=>{}) })
+  el.pause(); el.muted=son
+  const d=t.slice(1).map((v,i)=>v-t[i]).filter(v=>v>0.001).sort((a,b)=>a-b)
+  let fps=d.length?1/d[d.length>>1]:24
+  const std=[23.976,24,25,29.97,30,48,50,59.94,60].reduce((a,b)=>Math.abs(b-fps)<Math.abs(a-fps)?b:a); if(Math.abs(std-fps)/fps<.03) fps=std
+  const n=Math.max(1,Math.round(el.duration*fps)); pts=Array.from({length:n},(_,i)=>i/fps); end=n/fps
+}
+
+/* ---------- lecture, image par image ---------- */
+function idx(t){ t-=off; let a=0,b=pts.length-1; while(a<b){const m=(a+b+1)>>1; if(pts[m]<=t+marge)a=m; else b=m-1} return a }
+const milieu=i=>Math.min(off+saut+(pts[i]+(i+1<pts.length?pts[i+1]:end))/2,Math.max(0,el.duration-1e-3))
+function aller(i){ if(!isVideo()||!el) return; if(playing){el.pause();playing=false;boutonLire()} want=clamp(i,0,pts.length-1); temps(); pompe() }
+async function pompe(){
+  if(busy) return
+  busy=true; const e=el
+  while(want!=null&&el===e){ const i=vise=want; want=null
+    for(let k=0;k<3&&want==null;k++){ // certains moteurs tombent une ou deux images à côté : on mesure l'écart et on le corrige
+      const m=await vue(()=>{e.currentTime=milieu(i)},i); if(el!==e) break; shown=m!=null?idx(m):idx(e.currentTime); if(shown===i) break; saut+=pts[i]-pts[shown] }
+    if(avant&&el===e) dessine()
+    if(el===e) prendre() }
+  busy=false; if(el===e){ temps(); dessine(); marqueIci() } waiters.splice(0).forEach(f=>f())
+}
+const pose=()=>busy||want!=null?new Promise(f=>waiters.push(f)):Promise.resolve()
+function boucle(e){ const f=(_,m)=>{ if(el!==e) return; if(playing){shown=idx(m.mediaTime);temps();dessine()} e.requestVideoFrameCallback(f) }; e.requestVideoFrameCallback(f) }
+function pause(){ if(!playing) return; aller(shown) }
+async function lire(){ if(!isVideo()||!el) return; if(playing) return pause(); if(ici()>=pts.length-1) aller(0); const e=el; await pose(); if(el!==e) return
+  playing=true; boutonLire(); dessine(); try{await e.play()}catch{playing=false;boutonLire()} }
+const boutonLire=()=>$('lire').textContent=playing?'Pause':'Lire'
+const ici=()=>want??(busy?vise:shown)
+const seconde=s=>{const t=pts[ici()]+s; let i=idx(t+off); aller(i===ici()?i+Math.sign(s):i)}
+function temps(){
+  if(!isVideo()) return; const i=ici(), n=pts.length, p=n>1?i/(n-1)*100:0
+  $('temps').textContent=clock(pts[i]-pts[0]); const s=document.createElement('span'); s.textContent='image '+(i+1)+' sur '+n; $('temps').append(s)
+  document.querySelector('#piste .fait').style.width=p+'%'; document.querySelector('#piste .tete').style.left=p+'%'
+  $('piste').setAttribute('aria-valuemin',1); $('piste').setAttribute('aria-valuemax',n); $('piste').setAttribute('aria-valuenow',i+1)
+  quand(); etiquettes()
+}
+
+/* ---------- cadre, zoom, tracés ---------- */
+const coupe=()=>avant&&cur&&cur.doc.draft&&cur.doc.draft.cut
+function cadrer(){
+  if(!el) return; const r=scene.getBoundingClientRect(), c=coupe(), lw=c?(r.width-8)/2:r.width, x0=r.width-lw
+  const poser=(w0,h0,x0)=>{ const k=Math.min(lw/w0,r.height/h0)*z, w=w0*k, h=h0*k, mx=Math.max(0,(w-lw)/2), my=Math.max(0,(h-r.height)/2), qx=clamp(px,-mx,mx), qy=clamp(py,-my,my)
+    return {x:x0+(lw-w)/2+qx,y:(r.height-h)/2+qy,w,h,x0,lw,qx,qy} }
+  box=poser(W,H,x0); px=box.qx; py=box.qy; box1=c?poser(c.w,c.h,0):null
+  Object.assign(el.style,{left:box.x+'px',top:box.y+'px',width:box.w+'px',height:box.h+'px'})
+  const q=devicePixelRatio||1; cv.width=r.width*q; cv.height=r.height*q
+  $('zoom').textContent='Zoom '+Math.round(z*100)+' %'; dessine()
+}
+new ResizeObserver(cadrer).observe(scene)
+scene.addEventListener('wheel',e=>{ e.preventDefault(); if(!el) return
+  const r=scene.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top, b=box1&&mx<box1.lw?box1:box, u=(mx-b.x)/b.w, v=(my-b.y)/b.h
+  const nz=clamp(z*Math.exp(-e.deltaY*.0015),1,16), k=nz/z; z=nz
+  px=mx-u*b.w*k-b.x0-(b.lw-b.w*k)/2; py=my-v*b.h*k-(r.height-b.h*k)/2; cadrer() },{passive:false})
+const place=c=>c===1?box1:box
+const norm=(e,c)=>{const r=scene.getBoundingClientRect(),b=place(c);return [clamp((clamp(e.clientX-r.left,b.x0,b.x0+b.lw)-b.x)/b.w,0,1),clamp((e.clientY-r.top-b.y)/b.h,0,1)]}
+const sous=e=>{const r=scene.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return [2,1].find(c=>{const b=place(c);return b&&x>=Math.max(b.x,b.x0)&&x<=Math.min(b.x+b.w,b.x0+b.lw)&&y>=b.y&&y<=b.y+b.h})} // 1 ou 2 : le plan sous la souris
+let pan=null
+scene.addEventListener('contextmenu',e=>e.preventDefault())
+scene.addEventListener('pointerdown',e=>{
+  if(!cur||!el||$('attente').textContent) return
+  if(e.button===2||e.button===1){ e.preventDefault(); pan=[e.clientX-px,e.clientY-py]; scene.classList.add('main'); scene.setPointerCapture(e.pointerId); return }
+  const c=sous(e); if(e.button!==0||!c) return
+  e.preventDefault(); if(playing) pause()
+  if(c===2) brouillonIci(); const p=norm(e,c); stroke={c,t:tool,pts:tool==='fleche'?[p,p]:[p],sx:e.clientX,sy:e.clientY,loin:false}
+  scene.setPointerCapture(e.pointerId); dessine()
+})
+scene.addEventListener('pointermove',e=>{
+  if(pan){px=e.clientX-pan[0];py=e.clientY-pan[1];cadrer();return}
+  if(!stroke) return
+  if(Math.hypot(e.clientX-stroke.sx,e.clientY-stroke.sy)>5) stroke.loin=true
+  const p=norm(e,stroke.c); if(stroke.t==='fleche') stroke.pts[1]=p; else stroke.pts.push(p); dessine()
+})
+function lacher(){
+  if(pan){pan=null;scene.classList.remove('main');return}
+  if(!stroke) return; const s=stroke; stroke=null
+  const b=cur.doc.draft, d=s.c===1?b.cut:b, m=s.loin?{t:s.t,pts:alleger(s.pts,d.w||W,d.h||H)}:{t:'point',pts:[s.pts[0]]}
+  d.marks.push(m); cotes.push(s.c); rendre(false); save(); $('texte').focus()
+}
+scene.addEventListener('pointerup',lacher); scene.addEventListener('pointercancel',lacher)
+function alleger(p,W,H){ const o=[p[0]]; for(const q of p){const a=o[o.length-1]; if(Math.hypot((q[0]-a[0])*W,(q[1]-a[1])*H)>=2) o.push(q)} return o.length>1?o:[p[0],p[p.length-1]] }
+
+function trace(g,m,bx,ep,num){ // trait jaune cerné de noir : lisible sur la neige comme dans la nuit
+  const P=m.pts.map(p=>[bx.x+p[0]*bx.w,bx.y+p[1]*bx.h]); g.lineCap=g.lineJoin='round'
+  const chemin=()=>{ g.beginPath()
+    if(m.t==='point'){const r=ep*4; g.arc(P[0][0],P[0][1],r,0,7); for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){g.moveTo(P[0][0]+a*r,P[0][1]+b*r);g.lineTo(P[0][0]+a*r*1.9,P[0][1]+b*r*1.9)}}
+    else{ g.moveTo(...P[0]); for(const q of P.slice(1)) g.lineTo(...q)
+      if(m.t==='fleche'){const a=P[0],b=P[P.length-1],t=Math.atan2(b[1]-a[1],b[0]-a[0]),l=Math.min(ep*7,Math.hypot(b[0]-a[0],b[1]-a[1])*.6); for(const s of [2.6,-2.6]){g.moveTo(...b);g.lineTo(b[0]+l*Math.cos(t+s),b[1]+l*Math.sin(t+s))}} } }
+  chemin(); g.strokeStyle='rgba(0,0,0,.8)'; g.lineWidth=ep*1.9; g.stroke(); chemin(); g.strokeStyle='#ffd21f'; g.lineWidth=ep; g.stroke()
+  if(num){ const f=ep*5.2, s=String(num); g.font='700 '+f+'px Bahnschrift,"Segoe UI",sans-serif'; const w=Math.max(f*1.35,g.measureText(s).width+f*.7)
+    const top=P.reduce((a,b)=>b[1]<a[1]?b:a); let x=clamp(top[0]+(m.t==='point'?ep*8:0)-(m.t==='point'?0:w/2),bx.x,bx.x+bx.w-w), y=top[1]-f*1.35-ep*3; if(y<bx.y) y=Math.min(top[1]+ep*4,bx.y+bx.h-f*1.35)
+    g.fillStyle='rgba(0,0,0,.8)'; g.beginPath(); g.roundRect(x-ep*.45,y-ep*.45,w+ep*.9,f*1.35+ep*.9,f*.7); g.fill()
+    g.fillStyle='#ffd21f'; g.beginPath(); g.roundRect(x,y,w,f*1.35,f*.68); g.fill(); g.fillStyle='#1d1d1d'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(s,x+w/2,y+f*.72); }
+}
+function dessine(){
+  const q=devicePixelRatio||1; cx.setTransform(q,0,0,q,0,0); cx.clearRect(0,0,cv.width,cv.height); if(!cur||!el) return
+  const i=ici(), d=cur.doc, c=coupe(), h=cv.height/q
+  const cadre=(b,f)=>{ cx.save(); cx.beginPath(); cx.rect(b.x0,0,b.lw,h); cx.clip(); f(); cx.restore() }
+  const traits=(l,b,n)=>l.forEach((m,k)=>trace(cx,m,b,3,k?0:n)), vif=(k,b)=>{ if(stroke&&stroke.c===k) trace(cx,stroke.loin?stroke:{t:'point',pts:[stroke.pts[0]]},b,3,0) }
+  if(c){ cx.fillStyle='#3a3a3a'; cx.fillRect(0,0,box.x0,h); cx.imageSmoothingQuality='high'
+    cadre(box1,()=>{ cx.drawImage(avant.img,box1.x,box1.y,box1.w,box1.h); traits(c.marks,box1,d.next); vif(1,box1) }) }
+  if(playing) return
+  cadre(box,()=>{
+    if(c&&el.readyState!==0) cx.drawImage(el,box.x,box.y,box.w,box.h) // les deux plans passent par le même chemin : aucune différence de couleur due à l'affichage
+    for(const n of d.notes){ if(n.frame===i) traits(n.marks,box,n.n); if(n.cut&&!n.cut.file&&n.cut.frame===i) traits(n.cut.marks,box,n.n) }
+    if(d.draft&&d.draft.frame===i) traits(d.draft.marks,box,d.next)
+    vif(2,box)
+  })
+}
+
+/* ---------- raccord : deux plans côte à côte ---------- */
+const SOUCIS=['Il manque','En trop','Position','Regard','Geste','Entrée ou sortie','Costume','Accessoire','Décor','Lumière','Visage','Faux raccord dans l\'axe','Saut d\'axe']
+for(const t of SOUCIS){ const b=document.createElement('button'); b.textContent=t; b.setAttribute('aria-pressed',false)
+  b.onclick=()=>{ const c=coupe(); if(!c) return; const l=c.kinds; if(l.includes(t)) l.splice(l.indexOf(t),1); else l.push(t); c.kinds=SOUCIS.filter(x=>l.includes(x)); b.blur(); rendre(false); save() }; $('soucis').append(b) }
+const ou=(k,c)=>k==='video'?'image '+(c.frame+1)+', '+clock(c.time):'image fixe'
+const nomPlan=(r,n,i)=>'N'+String(i).padStart(2,'0')+'_F'+String(n.frame+1).padStart(4,'0')+'_avant.jpg'
+function etiquettes(){ const c=coupe(); $('plan1').hidden=$('plan2').hidden=!c; if(!c) return
+  $('plan1').textContent='Plan 1 : '+(c.file?c.file.split(/[\\/]/).pop()+', ':'')+ou(avant.kind,c); $('plan2').textContent='Plan 2 : '+(isVideo()?'image '+(ici()+1)+', '+clock(T(ici())):cur.name) }
+function panneauRaccord(){ const c=coupe(); $('raccord').hidden=!el; $('duo').hidden=!c; $('bilan').hidden=!!c; $('raccord').textContent=c?'Annuler le raccord':'Raccord : comparer à un autre plan'; $('raccord').className=c?'nu':''
+  if(c) [...$('soucis').children].forEach(b=>b.setAttribute('aria-pressed',c.kinds.includes(b.textContent)))
+  $('guide').textContent=isVideo()?'Le plan 1 est gardé à gauche. À droite, va à l\'autre plan, puis entoure la différence, d\'un côté ou des deux. Il est dans une autre vidéo ? « Autre rendu ».':'Le plan 1 est gardé à gauche. Clique « Autre rendu » pour ouvrir l\'autre plan.'
+  $('texte').placeholder=c?'Ce qui change entre les deux plans, si un mot aide. Windows + H pour dicter.':'Clique ou entoure l\'endroit sur l\'image, puis écris ce qui ne va pas. Windows + H pour dicter.' }
+// Pose le plan 1 : l'image et ses tracés. Le brouillon devient le plan 2.
+async function poserPlan1(r,cut,a){ avant=a; r.doc.draft.cut=cut; r.doc.draft.end=null; cap=null; cotes=[]
+  await save(true); try{ r.text=(await api('/api/image?id='+r.id+'&name='+nomPlan(r,cut,r.doc.next),await jpg(a.img),true)).text }catch(e){ toast('Le plan 1 n\'est pas encore sur le disque : '+e.message,9000) } }
+let bascule=false
+async function raccord(){
+  if(!cur||!el||bascule||$('attente').textContent) return
+  if(coupe()) return annuler()
+  bascule=true; try{
+    if(playing) pause(); const r=cur, f=ici(); await pose(); if(cur!==r) return
+    if(!r.doc.draft) nouveau(f); const b=r.doc.draft
+    // Un endroit déjà entouré sur une autre image : c'est elle le plan 1, et l'image affichée devient le plan 2.
+    const deja=b.marks.length&&b.frame!==f, g=deja?b.frame:f, img=deja?(cap&&cap.f===g&&cap.img)||await reprendre(r,g):photo(); if(cur!==r) return
+    if(!img) return toast('L\'image du plan 1 n\'a pas pu être prise. Réessaie.')
+    const cut={frame:g,time:T(g),w:W,h:H,marks:b.marks,kinds:[]}, n=deja?f:Math.min(f+1,pts.length-1)
+    b.marks=[]; b.frame=n; b.time=T(n); z=1; px=py=0; const p=poserPlan1(r,cut,{img,kind:r.doc.kind}); cadrer(); if(isVideo()) aller(n); rendre(); await p
+  }finally{ bascule=false }
+}
+// Sans son plan 1, le brouillon redevient une note ordinaire ; ce qui était entouré sur le plan 1 y revient.
+function sansRaccord(d){ const b=d.draft, c=b.cut; delete b.cut; if(!c.file&&!b.marks.length&&c.marks.length) Object.assign(b,{frame:c.frame,time:c.time,marks:c.marks}); if(!plein(b)) d.draft=null }
+function annuler(){ const d=cur.doc; sansRaccord(d); avant=null; cap=null; cotes=[]; z=1; px=py=0; cadrer(); if(d.draft&&isVideo()) aller(d.draft.frame); rendre(); save() }
+async function reprendreRaccord(r){ // à l'ouverture d'un rendu
+  const a=avant, d=r.doc
+  if(a&&a.de&&a.de.id!==r.id){ // l'autre vidéo reçoit le plan 1, l'ancienne le rend
+    if(d.draft){ cap=null; if(d.draft.cut) sansRaccord(d); if(plein(d.draft)){ const b=d.draft; b.n=d.next++; d.notes.push(b); d.draft=null; if(isVideo()||b.marks.length) envoyerImages(r,b,{f:b.frame,img:isVideo()?null:photo()}) } }
+    const f=isVideo()?ici():0; d.draft={n:0,frame:f,end:null,time:T(f),endTime:0,marks:[],text:a.text||''}
+    const cut={...a.cut,file:a.file===d.file?undefined:a.file}; await poserPlan1(r,cut,{img:a.img,kind:a.kind})
+    a.de.doc.draft=null; api('/api/save?id='+a.de.id,JSON.stringify(a.de.doc),true).catch(()=>{}); return }
+  avant=null; if(!d.draft||!d.draft.cut) return
+  const c=d.draft.cut, im=new Image(); im.src='/image/'+r.id+'/'+nomPlan(r,c,d.next)
+  try{ await im.decode(); const k=document.createElement('canvas'); k.width=im.naturalWidth; k.height=im.naturalHeight; k.getContext('2d').drawImage(im,0,0); avant={img:k,kind:c.file&&/\.(png|jpe?g|webp)$/i.test(c.file)?'image':c.file?'video':d.kind} }
+  catch{ sansRaccord(d); toast('Le plan 1 de ton raccord n\'a pas été retrouvé. Le reste de ta note est là.',9000) }
+}
+
+/* ---------- notes ---------- */
+const plein=b=>b&&(b.text.trim()||b.marks.length||b.cut&&(b.cut.marks.length||b.cut.kinds.length))
+const T=i=>pts[i]-pts[0]
+function nouveau(f){ cur.doc.draft={n:0,frame:f,end:null,time:T(f),endTime:0,marks:[],text:''}; cap=null; saisir() }
+function brouillonIci(){ // le tracé appartient toujours à l'image affichée ; rien de ce qui est écrit ne se perd
+  const f=ici(), b=cur.doc.draft
+  if(!b) return nouveau(f)
+  if(b.frame===f) return
+  if(b.marks.length){ const a=coupe()&&avant, c=b.cut; ajouter(); nouveau(f); if(a){ poserPlan1(cur,{...c,marks:[],kinds:[]},{img:a.img,kind:a.kind}); saisir() } return }
+  b.frame=f; b.time=T(f); if(b.end!=null&&b.end<=f) b.end=null; cap=null; saisir()
+}
+function saisir(){ cap={f:cur.doc.draft.frame,img:null}; prendre() }
+function prendre(){ if(cap&&!cap.img&&!playing&&shown===cap.f&&(!isVideo()||!el.seeking)) cap.img=photo() } // l'image exacte du brouillon, dès qu'elle est à l'écran
+async function reprendre(r,f){ // cas rare : l'image n'a jamais été affichée assez longtemps, on y retourne un instant
+  const retour=ici(); for(let k=0;k<3&&cur===r&&el;k++){ aller(f); await pose(); if(shown===f&&!playing){ const c=photo(); if(ici()===f) aller(retour); return c } } return null
+}
+function photo(){ const c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').drawImage(el,0,0,W,H); return c }
+const jpg=c=>new Promise(f=>c.toBlob(f,'image/jpeg',.93))
+function ajouter(){
+  const d=cur.doc, b=d.draft; if(!plein(b)) return toast(coupe()?'Entoure la différence, clique ce qui cloche ou écris-le.':'Entoure un endroit ou écris quelque chose d\'abord.')
+  if(b.cut&&!b.marks.length&&b.frame!==ici()){ b.frame=ici(); b.time=T(b.frame) } // le plan 2 est celui qu'on voit
+  if(!cap||cap.f!==b.frame) saisir()
+  const c=cap, r=cur, a=coupe()&&avant; if(a){ avant=null; cotes=[] } b.n=d.next++; b.text=b.text.trim(); d.notes.push(b); d.draft=null; cap=null; $('texte').value=''
+  rendre(); envoyerImages(r,b,c,a)
+}
+function finir(){ const q=coupe(); ajouter(); if(q&&!coupe()){ z=1; px=py=0; cadrer() } }
+let enCours=0
+function detail(im,marks){ const W=im.width, H=im.height, all=marks.flatMap(m=>m.pts), xs=all.map(p=>p[0]*W), ys=all.map(p=>p[1]*H), x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys)
+  const cw=Math.round(Math.min(W,Math.max((x1-x0)*1.5,Math.min(W,H)*.3))), ch=Math.round(Math.min(H,Math.max((y1-y0)*1.5,Math.min(W,H)*.3)))
+  const sx=Math.round(clamp((x0+x1-cw)/2,0,W-cw)), sy=Math.round(clamp((y0+y1-ch)/2,0,H-ch))
+  const zc=document.createElement('canvas'); zc.width=cw; zc.height=ch; zc.getContext('2d').drawImage(im,sx,sy,cw,ch,0,0,cw,ch); return zc }
+const epais=im=>Math.max(2.5,Math.min(im.width,im.height)/270)
+function planche(r,b,a,i2){ // les deux plans côte à côte, plan 1 à gauche, même hauteur
+  const c=b.cut, i1=a.img, h=i2.height, w1=Math.round(i1.width*h/i1.height), w2=i2.width, e=Math.round(h/60), t=Math.round(Math.min(w1,w2)/16), k=document.createElement('canvas'), g=k.getContext('2d'); k.width=w1+e+w2; k.height=h+t*2
+  g.fillStyle='#3a3a3a'; g.fillRect(0,0,k.width,k.height); g.fillStyle='#f1f1f1'; g.font='600 '+t+'px Bahnschrift,"Segoe UI",sans-serif'; g.textBaseline='middle'; g.imageSmoothingQuality='high'
+  g.fillText('Plan 1 : '+(c.file?c.file.split(/[\\/]/).pop()+', ':'')+ou(a.kind,c),t/2,t,w1-t); g.fillText('Plan 2 : '+(c.file?r.name+', ':'')+ou(r.doc.kind,b),w1+e+t/2,t,w2-t)
+  const b1={x:0,y:t*2,w:w1,h}, b2={x:w1+e,y:t*2,w:w2,h}; g.drawImage(i1,b1.x,b1.y,w1,h); g.drawImage(i2,b2.x,b2.y,w2,h)
+  c.marks.forEach((m,j)=>trace(g,m,b1,epais(i2),j?0:b.n)); b.marks.forEach((m,j)=>trace(g,m,b2,epais(i2),j?0:b.n)); return k }
+async function envoyerImages(r,b,c,a){
+  enCours++
+  try{
+    await save(true); const im=c.img||await reprendre(r,b.frame); if(!im) throw new Error('image non saisie')
+    const nom=k=>'/api/image?id='+r.id+'&name=N'+String(b.n).padStart(2,'0')+'_F'+String((k.endsWith('avant')?b.cut:b).frame+1).padStart(4,'0')+'_'+k+'.jpg'
+    const envoi=async(k,cv)=>{ r.text=(await api(nom(k),await jpg(cv),true)).text }
+    await envoi('brut',im)
+    if(b.marks.length) await envoi('zoom',detail(im,b.marks))
+    if(b.cut){ if(!a) return
+      await envoi('avant',a.img); if(b.cut.marks.length) await envoi('zoomavant',detail(a.img,b.cut.marks)); await envoi('raccord',planche(r,b,a,im))
+      if(cur===r) for(const v of document.querySelectorAll('.note img')) if(+v.dataset.n===b.n){ v.hidden=false; v.src=v.dataset.src+'?'+Date.now() }
+      return }
+    const g=im.getContext('2d'); b.marks.forEach((m,k)=>trace(g,m,{x:0,y:0,w:im.width,h:im.height},epais(im),k?0:b.n)); await envoi('note',im)
+  }catch(e){ toast('Note '+b.n+' gardée, mais son image n\'a pas pu être enregistrée : '+e.message,9000) }
+  finally{ enCours-- }
+}
+function quand(){
+  if(!cur) return; const b=cur.doc.draft, v=isVideo(), c=coupe(), i=b&&!(c&&!b.marks.length)?b.frame:ici()
+  $('jusqua').hidden=!v||!!c
+  if(c) $('quand').textContent='Raccord, note '+cur.doc.next+(v?', plan 2 : image '+(i+1):''); else $('quand').textContent='Note '+cur.doc.next+(v?', image '+(i+1)+(b&&b.end!=null?' à '+(b.end+1):''):'')
+  $('caler').hidden=!v||!b||i===ici(); $('jusqua').disabled=!b||ici()<=b.frame
+}
+function rendre(tout=true){
+  if(!cur) return; const d=cur.doc, b=d.draft
+  $('ajouter').disabled=!plein(b); $('defaire').hidden=!(b&&(b.marks.length||b.cut&&b.cut.marks.length)); quand(); etiquettes(); panneauRaccord(); dessine()
+  if(!tout) return
+  const L=$('liste'); L.textContent=''
+  if(!d.notes.length){ const p=document.createElement('p'); p.textContent='Tes notes s\'alignent ici, dans l\'ordre du film. Elles s\'enregistrent toutes seules : dis ensuite à Claude « lis mes notes ».'; L.append(p) }
+  for(const n of [...d.notes].sort((a,b)=>a.frame-b.frame||a.n-b.n)){
+    const c=document.createElement('div'); c.className='note'; c.dataset.f=n.frame
+    const h=document.createElement('div'); h.className='rang chiffres'
+    const k=document.createElement('span'); k.className='num'; k.textContent=n.n
+    const a=document.createElement('button'); a.className='aller'; a.textContent=isVideo()?clock(n.time)+', image '+(n.frame+1)+(n.end!=null?' à '+(n.end+1):''):'Voir'; a.onclick=()=>aller(n.frame)
+    let a1=null, duo=null
+    if(n.cut){ const q=n.cut; duo=document.createElement('div'); duo.className='duo'
+      if(!q.file&&isVideo()){ a1=document.createElement('button'); a1.className='aller'; a1.textContent='image '+(q.frame+1); a1.title='Plan 1'; a1.onclick=()=>aller(q.frame); a.textContent='image '+(n.frame+1); a.title='Plan 2' }
+      const v=document.createElement('img'); v.alt='Les deux plans du raccord'; v.dataset.n=n.n; v.dataset.src='/image/'+cur.id+'/N'+String(n.n).padStart(2,'0')+'_F'+String(n.frame+1).padStart(4,'0')+'_raccord.jpg'; v.onerror=()=>v.hidden=true; v.src=v.dataset.src
+      duo.append(v,'Raccord'+(q.file?' avec '+q.file.split(/[\\/]/).pop():'')+(q.kinds.length?' : '+q.kinds.join(', ').toLowerCase():'')) }
+    const o=document.createElement('button'); o.className='nu oter'; o.textContent='Supprimer'
+    o.onclick=()=>{ if(o.dataset.sur){ d.notes.splice(d.notes.indexOf(n),1); rendre(); save(true) } else { o.dataset.sur=1; o.textContent='Oui, supprimer'; setTimeout(()=>{delete o.dataset.sur;o.textContent='Supprimer'},3000) } }
+    const t=document.createElement('textarea'); t.rows=1; t.value=n.text; t.placeholder='Écris ce qui ne va pas'; t.setAttribute('aria-label','Texte de la note '+n.n)
+    const haut=()=>{t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}
+    t.oninput=()=>{n.text=t.value;haut();save()}; t.onfocus=()=>{ if(isVideo()&&ici()!==n.frame) aller(n.frame) }
+    h.append(k,...(a1?[a1,'et']:[]),...(isVideo()?[a]:[]),o); c.append(h,...(duo?[duo]:[]),t); L.append(c); haut()
+  }
+  const R=$('reperes'); R.textContent=''
+  if(isVideo()) for(const n of d.notes){ const D=Math.max(1,pts.length-1), p=i=>i/D*100
+    if(n.end!=null){const s=document.createElement('div');s.className='duree';s.style.left=p(n.frame)+'%';s.style.width=p(n.end-n.frame)+'%';R.append(s)}
+    for(const f of n.cut&&!n.cut.file?[n.cut.frame,n.frame]:[n.frame]){ const m=document.createElement('button'); m.className='rep'; m.style.left=p(f)+'%'; m.textContent=n.n; m.title=n.text; m.tabIndex=-1; m.onpointerdown=e=>{e.stopPropagation();aller(f)}; R.append(m) } }
+  marqueIci(); bilan()
+}
+const STYLES=['Animé, 3D peinte','Animé, 3D lisse','Animé, dessin 2D','Prise de vue réelle','Autre']
+const CRITERES=[['lumiere','Lumière'],['qualite','Qualité du rendu'],['scene','Mise en scène'],['jeu','Jeu d\'acteur'],['coherence','Cohérence'],['physique','Physique']] // les mêmes que dans main.go
+for(const t of STYLES) $('genre').add(new Option(t,t))
+for(const [k,t] of CRITERES){
+  const l=document.createElement('div'); l.className='critere'; l.dataset.k=k; l.setAttribute('role','group'); l.setAttribute('aria-label',t)
+  const s=document.createElement('span'); s.textContent=t; l.append(s)
+  for(let i=1;i<=5;i++){ const b=document.createElement('button'); b.textContent='★'; b.setAttribute('aria-label',i+' sur 5'); b.title=i+' sur 5. Reclique pour effacer.'
+    b.onclick=()=>{ if(!cur) return; const g=bilanDe(), e=g.stars||(g.stars={}); if(e[k]===i) delete e[k]; else e[k]=i; delete g.score; b.blur(); bilan(); save() }
+    l.append(b) }
+  l.append(document.createElement('i')); $('etoiles').append(l)
+}
+const bilanDe=()=>cur.doc.grade||(cur.doc.grade={style:'',why:''})
+function bilan(){ const g=cur.doc.grade||{style:'',why:''}, e=g.stars||{}, v=Object.values(e)
+  for(const l of $('etoiles').children) [...l.querySelectorAll('button')].forEach((b,i)=>{ b.classList.toggle('oui',i<(e[l.dataset.k]||0)); b.setAttribute('aria-pressed',e[l.dataset.k]===i+1) })
+  for(const l of $('etoiles').children) l.lastChild.textContent=e[l.dataset.k]?'':'n/a'
+  $('na').hidden=v.length===CRITERES.length
+  const G=$('globale'); G.textContent=''
+  if(v.length){ const m=v.reduce((a,b)=>a+b,0)/v.length, s=document.createElement('span'); s.className='barre'; s.textContent='★★★★★'; s.setAttribute('aria-hidden','true'); s.style.setProperty('--p',m*20+'%'); G.append(s,(+m.toFixed(1)).toLocaleString('fr-FR')+' sur 5') }
+  else if(g.score!=null) G.textContent=g.score+' sur 10'
+  $('genre').value=g.style; if($('raison').value!==g.why) $('raison').value=g.why }
+for(const k of ['genre','raison']) $(k).oninput=e=>{ if(!cur) return; if(e.target.tagName==='SELECT'&&!e.target.matches(':focus-visible')) e.target.blur(); if(playing) pause(); const g=bilanDe(); g.style=$('genre').value; g.why=$('raison').value; save() }
+function marqueIci(){ for(const c of document.querySelectorAll('.note')) c.classList.toggle('ici',isVideo()&&+c.dataset.f===ici()) }
+
+/* ---------- enregistrement ---------- */
+let saveT=null, chaine=Promise.resolve()
+function etat(m,non){ $('etat').textContent=m; $('etat').className=non?'non':'' }
+function save(vite){ clearTimeout(saveT); saveT=null; etat('Enregistrement…'); if(vite) return ecrire(); saveT=setTimeout(ecrire,350) }
+function ecrire(){ clearTimeout(saveT); saveT=null; const r=cur; if(!r) return chaine
+  const corps=JSON.stringify(r.doc)
+  return chaine=chaine.then(async()=>{ try{ r.text=(await api('/api/save?id='+r.id,corps,true)).text; if(cur===r&&!saveT) etat('Enregistré sur ce PC') }catch(e){ etat('Pas enregistré, nouvel essai dans 3 s : '+e.message,true); setTimeout(()=>{if(cur===r&&!saveT)ecrire()},3000) } }) }
+async function flush(){ if(saveT) ecrire(); await chaine; for(let k=0;enCours&&k<100;k++) await new Promise(f=>setTimeout(f,50)) }
+addEventListener('pagehide',()=>{ if(saveT&&cur) navigator.sendBeacon('/api/save?id='+cur.id,JSON.stringify(cur.doc)) })
+addEventListener('beforeunload',e=>{ if(enCours) e.preventDefault() })
+
+/* ---------- commandes ---------- */
+$('ouvrir').onclick=()=>ouvrir({dialog:true})
+$('retour').onclick=async()=>{await fermer();accueil()}
+$('dossier').onclick=()=>api('/api/reveal?id='+cur.id,{}).catch(e=>toast(e.message))
+$('copier').onclick=async()=>{ await flush(); try{await navigator.clipboard.writeText(cur.text);toast('Notes copiées. Colle-les dans la conversation avec Claude.')}catch{toast('Copie refusée par Windows. Les notes sont dans '+cur.folder,9000)} }
+$('lire').onclick=lire; $('m1').onclick=()=>aller(ici()-1); $('p1').onclick=()=>aller(ici()+1); $('m1s').onclick=()=>seconde(-1); $('p1s').onclick=()=>seconde(1)
+$('vitesse').onchange=e=>{if(el)el.playbackRate=+e.target.value; e.target.blur()}
+$('son').onclick=()=>{const m=$('son').getAttribute('aria-pressed')!=='true';$('son').setAttribute('aria-pressed',m);if(el)el.muted=m}
+$('zoom').onclick=()=>{z=1;px=py=0;cadrer()}
+const outil=t=>{tool=t;$('tEntourer').setAttribute('aria-pressed',t==='trace');$('tFleche').setAttribute('aria-pressed',t==='fleche')}
+$('tEntourer').onclick=()=>outil('trace'); $('tFleche').onclick=()=>outil('fleche')
+$('texte').oninput=e=>{ if(!cur) return; if(playing) pause(); if(!cur.doc.draft) nouveau(ici()); cur.doc.draft.text=e.target.value; rendre(false); save() }
+$('texte').onfocus=()=>{ if(playing) pause() }
+$('ajouter').onclick=()=>{finir();$('texte').blur()}
+$('defaire').onclick=defaire
+$('raccord').onclick=()=>{ $('raccord').blur(); raccord() }
+$('annulerRaccord').onclick=()=>{ const a=avant; avant=null; if(a){ const d=a.de.doc; if(d.draft&&d.draft.cut) sansRaccord(d); api('/api/save?id='+a.de.id,JSON.stringify(d),true).catch(e=>toast(e.message)) } accueil() }
+function defaire(){ const b=cur&&cur.doc.draft; if(!b) return
+  const l=b.cut&&(cotes.pop()===1||!b.marks.length)?b.cut.marks:b.marks; if(l.length){ l.pop(); if(!plein(b)&&!b.cut) cur.doc.draft=null; rendre(false); save() } }
+$('caler').onclick=()=>{ const b=cur.doc.draft; b.frame=ici(); b.time=T(b.frame); if(b.end!=null&&b.end<=b.frame) b.end=null; saisir(); rendre(false); save() }
+$('jusqua').onclick=()=>{ const b=cur.doc.draft; b.end=ici(); b.endTime=T(b.end); rendre(false); save() }
+const viser=e=>{const r=$('piste').getBoundingClientRect(); aller(Math.round(clamp((e.clientX-r.left)/r.width,0,1)*(pts.length-1)))}
+$('piste').onpointerdown=e=>{ $('piste').setPointerCapture(e.pointerId); viser(e) }
+$('piste').onpointermove=e=>{ if(e.buttons&1&&$('piste').hasPointerCapture(e.pointerId)) viser(e) }
+addEventListener('keydown',e=>{
+  if($('salle').hidden) return
+  const dansTexte=e.target.tagName==='TEXTAREA'
+  if(dansTexte&&e.target.id==='raison'){ if(e.key==='Escape') e.target.blur(); return }
+  // Juste après un tracé le curseur est dans le texte : tant qu'il est vide, Espace et les flèches commandent encore la vidéo.
+  const vide=dansTexte&&!e.target.value.trim()&&isVideo()&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&(e.key===' '||e.key==='ArrowLeft'||e.key==='ArrowRight')
+  if(dansTexte&&!vide){ if(e.key==='Escape') e.target.blur(); else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); if(e.target.id==='texte'){finir()} e.target.blur() } return }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();defaire();return}
+  if(e.ctrlKey||e.metaKey||e.altKey) return
+  const k={' ':lire,ArrowLeft:()=>e.shiftKey?seconde(-1):aller(ici()-1),ArrowRight:()=>e.shiftKey?seconde(1):aller(ici()+1),n:()=>{if(playing)pause();$('texte').focus()},r:()=>e.repeat||raccord(),e:()=>outil('trace'),f:()=>outil('fleche'),'0':()=>$('zoom').click()}[e.key.length===1?e.key.toLowerCase():e.key]
+  if(k&&e.target.tagName!=='SELECT'){ e.preventDefault(); if(document.activeElement.tagName==='BUTTON') document.activeElement.blur(); k() }
+})
+let sortie
+addEventListener('dragover',e=>{ e.preventDefault(); document.body.classList.add('depot'); clearTimeout(sortie); sortie=setTimeout(()=>document.body.classList.remove('depot'),250) })
+addEventListener('drop',e=>{ e.preventDefault(); const f=e.dataTransfer.files[0]
+  if(f) ouvrir({name:f.name,size:f.size},f); else toast('Ce n\'est pas un fichier. Télécharge d\'abord la vidéo, puis glisse-la ici.',9000) })
+addEventListener('focus',()=>{ if(!$('accueil').hidden) lister() })
+
+const live=new EventSource('/api/live?win='+win)
+live.onmessage=async e=>{ if(cur&&cur.id===e.data){ await fermer(); await accueil(); toast('Ce rendu vient d\'être ouvert dans une autre fenêtre.') } }
+live.onerror=()=>{ if(cur) etat('Le programme est fermé : relance-le avant de continuer.',true) }
+live.onopen=()=>{ if(cur&&$('etat').className) save(true) }
+const depart=new URLSearchParams(location.search).get('ouvrir')
+accueil().then(()=>{ if(depart) ouvrir({path:depart}) })
+</script>
+</html>

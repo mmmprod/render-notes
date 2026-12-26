@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>Annoter</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseUwp>true</UseUwp>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <DefaultLanguage>fr-FR</DefaultLanguage>
+    <PublishAot>true</PublishAot>
+    <!-- la construction du paquet compile en natif sans passer par une publication : le SDK ne le pose pas seul -->
+    <SelfContained>true</SelfContained>
+    <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <!-- Le code d'essai n'entre dans l'app que si on le demande : msbuild /p:Essai=true -->
+  <PropertyGroup Condition="'$(Essai)' == 'true'">
+    <DefineConstants>$(DefineConstants);ESSAI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Essai.cs" Condition="'$(Essai)' != 'true'" />
+    <Compile Include="../essais/commun/Sondes.cs" Link="Sondes.cs" Condition="'$(Essai)' == 'true'" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.UI.Xaml" Version="2.8.7" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <ProjectReference Include="../noyau/Noyau.csproj" />
+  </ItemGroup>
+</Project>
