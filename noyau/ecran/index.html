@@ -620,15 +620,17 @@ const dormir=()=>{ veut=true; return suivant() }, reveiller=()=>{ veut=false; re
 const suivant=()=>repos=repos.then(()=>veut?dort||endormir():dort&&lever()).catch(()=>{})
 async function endormir(){
   if(ouvre) return; if(playing) pause(); if(isVideo()) await pose(); await flush(); if(!veut||ouvre||enCours||saveT) return // l'app redemande tant que quelque chose est en route
-  const d={r:cur,e:el&&el.getAttribute('src')?el:null,liste:[]}; dort=d
+  const d={r:cur,e:el&&el.getAttribute('src')?el:null,liste:[]}, video=d.e&&isVideo(), im=video?await createImageBitmap(el).catch(()=>null):null
+  if(!veut||ouvre||cur!==d.r||saveT||playing||video&&enRoute()){ if(im) im.close(); return }
+  dort=d
   for(const m of document.querySelectorAll('video[src^="/media/"],img[src^="/media/"]')) if(m!==el){ d.liste.push([m,m.getAttribute('src')]); vider(m) }
-  if(d.e&&isVideo()){ want=ici(); busy=true; vider(d.e) } // l'image reste demandée : rien ne la dessine ni ne la change d'ici au retour
+  if(video){ want=ici(); busy=true; shown=-1; vider(d.e) // l'image reste demandée, et sa copie exacte reste à l'écran jusqu'à ce que la vidéo l'ait retrouvée
+    if(im){ if(apercu) apercu.im.close(); apercu={i:want,im} } dessine() }
 }
 async function lever(){
   const {r,e,liste}=dort, ici1=()=>cur===r&&el===e; dort=null
   for(const [m,src] of liste) if(m.isConnected&&!m.hasAttribute('src')) m.src=src
   if(!e||!ici1()||!isVideo()) return
-  apercevoir()
   const bon=await new Promise(f=>{ e.onloadeddata=()=>f(true); e.onerror=()=>f(false); e.src='/media/'+r.id }); if(!ici1()) return
   if(!bon){ ouvrir({path:r.doc.file,frame:ici()}); return } // le fichier est parti entre-temps : le message habituel le dit
   e.playbackRate=+$('vitesse').value; busy=false; pompe()
