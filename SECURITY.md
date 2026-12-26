@@ -1,6 +1,6 @@
 # Security
 
-Please report a vulnerability privately: **Security** tab, then **Report a vulnerability**. Don't open a public issue for it. Only the latest release is maintained.
+Please report a vulnerability privately: **Security** tab, then **Report a vulnerability**. If that button is not there, open an issue that only says you found something, without the details: you will be told where to send them. Only the latest release is maintained.
 
 ## What the app can and cannot do
 
