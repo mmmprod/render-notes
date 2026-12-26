@@ -15,7 +15,7 @@ Free, open source, no account. Nothing leaves your PC.
 
 **Notes a machine can act on.** Every note saves the frame number, the timecode, the position in pixels, the marked image, a clean close-up and your text, in a plain `NOTES.md`. Tell Claude, or any assistant that can read a folder, "read my notes", and it knows precisely what to fix.
 
-**Drawings you can correct.** Circle by hand, like on paper. Once an arrow is placed, move it or pull either end. *Undo* goes back one step, *Erase* removes the drawing you clicked, even on a note you already added.
+**Drawings you can correct.** Circle by hand, like on paper. Wrong spot? Drag its number, or the point itself, somewhere else; pull an arrow by either end. Wrong frame? Drag the number along the timeline. The images and the text for Claude follow. *Undo* goes back one step, *Erase* removes the drawing you clicked, even on a note you already added.
 
 **It keeps what is good, too.** Set an In and an Out, press *Perfect*, and that section is flagged "keep as is". No more fixing one thing and losing another.
 
@@ -53,7 +53,7 @@ Needs 64-bit Windows 10 (version 2004 or later) or Windows 11. To uninstall: Sta
 With the [GitHub command line](https://cli.github.com), this proves that the zip was built here, from this code:
 
 ```
-gh attestation verify RenderNotes-2.7.1.zip --repo mmmprod/render-notes
+gh attestation verify RenderNotes-2.8.zip --repo mmmprod/render-notes
 ```
 
 Found a security problem? See [SECURITY.md](SECURITY.md).

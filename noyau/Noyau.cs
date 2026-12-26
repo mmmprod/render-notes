@@ -16,7 +16,7 @@ public sealed record Reponse(int Code, string Type, byte[] Corps, string? Plage 
 /// de Windows, `reglages` est le fichier où l'app garde ses réglages.
 public sealed partial class Noyau
 {
-    const string Version = "2.7.1";
+    const string Version = "2.8";
     const int Morceau = 2 << 20; // l'écran web lit chaque réponse d'un bloc : une vidéo part par morceaux
 
     static readonly byte[] page = Ressource("index.html");
@@ -470,6 +470,9 @@ public sealed partial class Noyau
     [GeneratedRegex(@"\AN([0-9]{2,5})_F[0-9]{4,7}_(note|zoom|brut|raccord|avant|zoomavant)\.jpg\z")]
     private static partial Regex NomImage { get; }
 
+    [GeneratedRegex("_F[0-9]+_")]
+    private static partial Regex ImageDuFilm { get; }
+
     Reponse Enregistrer(Demande d)
     {
         Rendu r;
@@ -496,7 +499,8 @@ public sealed partial class Noyau
         if (r.Brouillon?.Raccord != null) gardees.Add(r.Suite);
         // Le détail d'une note dont le tracé a été effacé aussi.
         var sansTrace = (r.Notes ?? []).Where(n => !(n.Traces?.Count > 0)).Select(n => n.N).ToHashSet();
-        foreach (var nom in Presentes(dossier).Where(n => NomImage.Match(n) is { Success: true } m && int.Parse(m.Groups[1].ValueSpan) is var i && (!gardees.Contains(i) || sansTrace.Contains(i) && n.EndsWith("_zoom.jpg", StringComparison.Ordinal))))
+        var sansPlan1 = (r.Notes ?? []).Where(n => n.Raccord is { } c && !(c.Traces?.Count > 0)).Select(n => n.N).ToHashSet();
+        foreach (var nom in Presentes(dossier).Where(n => NomImage.Match(n) is { Success: true } m && int.Parse(m.Groups[1].ValueSpan) is var i && (!gardees.Contains(i) || sansTrace.Contains(i) && n.EndsWith("_zoom.jpg", StringComparison.Ordinal) || sansPlan1.Contains(i) && n.EndsWith("_zoomavant.jpg", StringComparison.Ordinal))))
             try { disque.Effacer(Path.Combine(images, nom)); } catch (IOException) { }
         var texte = EcrireTexte(dossier, r);
         if (index) Indexer();
@@ -528,6 +532,9 @@ public sealed partial class Noyau
             var dossier = DossierOuvert(d);
             var r = Rendu.Lire(Contenu(Path.Combine(dossier, "notes.json")));
             disque.Ecrire(Path.Combine(dossier, "images", nom), d.Corps);
+            // La note a changé d'image dans le film : celle d'avant s'en va, une fois la nouvelle écrite.
+            if (Arg(d, "de") is { Length: > 0 } de && ImageDuFilm.Replace(nom, "_F" + de + "_", 1) is var ancienne && ancienne != nom && NomImage.IsMatch(ancienne) && disque.Voir(Path.Combine(dossier, "images", ancienne)) != null)
+                try { disque.Effacer(Path.Combine(dossier, "images", ancienne)); } catch (IOException) { }
             return Dit(EcrireTexte(dossier, r));
         }
     }

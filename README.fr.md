@@ -15,7 +15,7 @@ Gratuit, code ouvert, sans compte. Rien ne sort de ton PC.
 
 **Des notes dont une machine peut se servir.** Chaque note garde le numéro de l'image, le temps, la position en pixels, l'image annotée, un détail net et ton texte, dans un simple `NOTES.md`. Dis « lis mes notes » à Claude, ou à tout assistant qui sait lire un dossier : il sait précisément quoi corriger.
 
-**Des tracés qui se corrigent.** Entoure à la main, comme sur du papier. Une flèche posée se déplace, et s'étire par ses deux bouts. *En arrière* annule le dernier geste, *Effacer* enlève le tracé sur lequel tu as cliqué, même sur une note déjà ajoutée.
+**Des tracés qui se corrigent.** Entoure à la main, comme sur du papier. Mauvais endroit ? Glisse le numéro, ou le point lui-même, ailleurs ; une flèche s'étire par ses deux bouts. Mauvaise image du film ? Glisse le numéro sur la barre de temps. Les images et le texte pour Claude suivent. *En arrière* annule le dernier geste, *Effacer* enlève le tracé sur lequel tu as cliqué, même sur une note déjà ajoutée.
 
 **Il garde aussi ce qui est bon.** Pose un In et un Out, clique *Parfait* : ce passage est marqué « à garder tel quel ». Fini de réparer une chose en perdant l'autre.
 

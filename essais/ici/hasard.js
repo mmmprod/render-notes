@@ -5,7 +5,7 @@ const [temoin, noyau, videos, travail] = process.argv.slice(2, 6).map(p => path.
 const maison = travail + '/maison_hasard', dossier = maison + '/Rendus', notes = dossier + '/NOTES_RENDUS'
 const FICHIERS = ['essai une minute.mp4', 'essai deux, été.mp4', 'essai image.png'], sha = b => createHash('sha1').update(b).digest('hex')
 const DATE = /\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, net = t => t.replace(DATE, 'DATE').replace(/Qualité graphique|Cohérence et logique|- Suivi du prompt : n\/a(\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')
-  .replace(/(\n|\\n)(?:(?!\n|\\n).)*_zoom\.jpg(?:(?!\n|\\n).)*/g, '') // le détail net d'une note dont le tracé est effacé s'en va, la 1.5 le gardait : cette seule ligne et ce seul fichier ne se comparent pas ici
+  .replace(/(\n|\\n)(?:(?!\n|\\n).)*_zoom(?:avant)?\.jpg(?:(?!\n|\\n).)*/g, '') // le détail net d'une note dont le tracé est effacé s'en va, la 1.5 le gardait : cette seule ligne et ce seul fichier ne se comparent pas ici
 const range = v => Array.isArray(v) ? v.map(range) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, range(v[k])])) : v
 
 function tirages(g) {
@@ -35,7 +35,7 @@ async function jouer(programme) {
   const vu = [], T = tirages(graine), garde = (quoi, v) => vu.push([quoi, v])
   const envoie = async (chemin, corps, quoi) => { const r = await fetch(url + chemin, { method: corps === undefined ? 'GET' : 'POST', body: corps }), b = Buffer.from(await r.arrayBuffer()), t = net(b.toString()); let v = t; try { const o = JSON.parse(t); delete o.chosen; delete o.last; for (const x of [...(o.video || []), ...(o.image || [])]) delete x.done; v = JSON.stringify(range(o)) } catch { } // chosen : la nouvelle app n'a pas de dossiers de départ ; done : la 1.5 ne le dit pas
     if (quoi) garde(quoi, r.status + ' ' + (r.status === 500 ? 'les mots du système' : corps === undefined && !chemin.startsWith('/api') ? (r.ok ? sha(b) : '') : v)); return { r, b, t } }
-  const etat = () => { for (const e of fs.readdirSync(notes, { recursive: true }).map(String).sort()) { const p = notes + '/' + e; if (fs.statSync(p).isFile() && !e.endsWith('_zoom.jpg')) garde('fichier ' + e, e.endsWith('.jpg') ? sha(fs.readFileSync(p)) : e === 'INDEX.md' ? net(fs.readFileSync(p, 'utf8')).split('\n').sort().join('\n') : net(fs.readFileSync(p, 'utf8'))) } }
+  const etat = () => { for (const e of fs.readdirSync(notes, { recursive: true }).map(String).sort()) { const p = notes + '/' + e; if (fs.statSync(p).isFile() && !/_zoom(avant)?\.jpg$/.test(e)) garde('fichier ' + e, e.endsWith('.jpg') ? sha(fs.readFileSync(p)) : e === 'INDEX.md' ? net(fs.readFileSync(p, 'utf8')).split('\n').sort().join('\n') : net(fs.readFileSync(p, 'utf8'))) } }
   try {
     await envoie('/api/settings', JSON.stringify({ places: [dossier] }))
     const liste = JSON.parse((await envoie('/api/recents', undefined, 'liste')).t), ids = {}; for (const x of [...liste.video, ...liste.image]) { ids[x.name] = x; await envoie('/api/open', JSON.stringify({ id: x.id }), 'ouvrir ' + x.name) }
