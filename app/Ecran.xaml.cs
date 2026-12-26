@@ -72,6 +72,7 @@ public sealed partial class Ecran : Page
                 await Task.Delay(100);
                 if (!reduite) return;
             }
+            GC.Collect(2, GCCollectionMode.Aggressive, true, true); // les morceaux de vidéo déjà servis
             // le moteur refuse la pause tant que la fenêtre lui paraît visible
             for (int i = 0; reduite && i < 20; i++, await Task.Delay(100))
                 try { if (await c.TrySuspendAsync()) { pauses++; return; } } catch (Exception e) when (e is COMException or InvalidOperationException) { }

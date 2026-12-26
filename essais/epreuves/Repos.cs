@@ -25,6 +25,7 @@ static partial class Program
         app.Cliquer(Carte(Video) + ".querySelector('.carte')");
         Ouverte(Video);
         app.Js("aller(437);await pose();z=2;cadrer();$('texte').focus();$('texte').value='pas fini, au milieu d\\'une ph';$('texte').dispatchEvent(new Event('input',{bubbles:true}));await new Promise(f=>setTimeout(f,900));await flush();document.activeElement.blur()");
+        app.Jusque("!usine||Object.keys(reserve).length>=pts.length", 90, "la réserve d'images ne se remplit pas");
         var video = Comparer("vidéo ouverte");
         AllersRetours();
         Vrai(liste.reduite < liste.visible * .6 && video.reduite < video.visible, "réduite, l'app ne rend pas assez de mémoire");
@@ -47,13 +48,15 @@ static partial class Program
     static (double visible, double reduite) Comparer(string quoi)
     {
         var l = app.Programmes().Select(p => p.Id).ToArray();
-        (double mo, double processeur) Mesurer()
+        var roles = l.ToDictionary(id => id, Machine.Role);
+        (double mo, double processeur, string detail) Mesurer()
         {
             double Temps() => l.Sum(id => { try { return Process.GetProcessById(id).TotalProcessorTime.TotalSeconds; } catch (ArgumentException) { return 0; } });
             var t = Temps();
             var c = Stopwatch.StartNew();
             Thread.Sleep(8000);
-            return (Machine.Memoire(l), (Temps() - t) / c.Elapsed.TotalSeconds * 100);
+            var m = Machine.Memoires(l);
+            return (m.Values.Sum(), (Temps() - t) / c.Elapsed.TotalSeconds * 100, string.Join(", ", m.Where(x => x.Value > 5).Select(x => roles[x.Key] + " " + x.Value.ToString("0"))));
         }
         app.Ordre("repos", "non");
         Thread.Sleep(5000);
@@ -71,6 +74,9 @@ static partial class Program
         Prete();
         int pauses = int.Parse(app.Ordre("repos")) - n;
         Fait($"{quoi} : à l'écran {visible.mo:0} Mo et {visible.processeur:0.0} % d'un cœur ; réduite comme avant {avant.mo:0} Mo et {avant.processeur:0.0} % ; réduite maintenant {apres.mo:0} Mo et {apres.processeur:0.0} % ; moteur mis en pause {pauses} fois");
+        Fait("à l'écran : " + visible.detail);
+        Fait("réduite comme avant : " + avant.detail);
+        Fait("réduite maintenant : " + apres.detail);
         Vrai(pauses == 1, "le moteur n'a pas été mis en pause");
         return (visible.mo, apres.mo);
     }

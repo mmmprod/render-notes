@@ -38,11 +38,22 @@ static unsafe partial class Machine
     public static void Fermer(nint f) => PostMessageW(f, 0x10, 0, 0);
 
     /// La mémoire que ces programmes tiennent pour eux seuls, en Mo : la colonne « Mémoire » du Gestionnaire des tâches.
-    public static double Memoire(IEnumerable<int> pids)
+    public static double Memoire(IEnumerable<int> pids) => Memoires(pids).Values.Sum();
+
+    public static Dictionary<int, double> Memoires(IEnumerable<int> pids)
     {
         using var q = new System.Management.ManagementObjectSearcher("SELECT IDProcess, WorkingSetPrivate FROM Win32_PerfRawData_PerfProc_Process");
         var l = pids.ToHashSet();
-        return q.Get().Cast<System.Management.ManagementBaseObject>().Where(o => l.Contains(Convert.ToInt32(o["IDProcess"]))).Sum(o => Convert.ToDouble(o["WorkingSetPrivate"])) / 1048576;
+        return q.Get().Cast<System.Management.ManagementBaseObject>().Where(o => l.Contains(Convert.ToInt32(o["IDProcess"]))).ToDictionary(o => Convert.ToInt32(o["IDProcess"]), o => Convert.ToDouble(o["WorkingSetPrivate"]) / 1048576);
+    }
+
+    /// Le rôle de chaque programme de l'écran web : page, image, réseau...
+    public static string Role(int pid)
+    {
+        using var q = new System.Management.ManagementObjectSearcher("SELECT CommandLine FROM Win32_Process WHERE ProcessId=" + pid);
+        var c = q.Get().Cast<System.Management.ManagementBaseObject>().Select(o => o["CommandLine"] as string ?? "").FirstOrDefault() ?? "";
+        var t = System.Text.RegularExpressions.Regex.Match(c, @"--type=([\w-]+)").Groups[1].Value;
+        return !c.Contains("msedgewebview2") ? "app" : t == "" ? "chef" : t + System.Text.RegularExpressions.Regex.Match(c, @"--utility-sub-type=[\w.]*?(\w+)(?=\s|$)").Groups[1].Value;
     }
 
     /// Réduit toutes les fenêtres, pour que rien ne cache l'app sur les captures.
