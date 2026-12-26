@@ -65,9 +65,9 @@ static class Images
         using Bitmap x = new(a), y = new(b);
         if (x.Size != y.Size) return (false, "tailles différentes");
         byte[] p = Points(x, out int pas), q = Points(y, out _);
-        int n = 0, max = 0;
-        for (int i = 0; i < pas * (x.Height - bas); i++) { int d = Math.Abs(p[i] - q[i]); max = Math.Max(max, d); if (d > 3) n++; }
-        return (max <= 12 && n < 200, n + " valeurs diffèrent de plus de 3 sur 255, " + max + " au plus");
+        int n = 0, max = 0, g = int.MaxValue, d1 = 0, h = int.MaxValue, b1 = 0;
+        for (int i = 0; i < pas * (x.Height - bas); i++) { int d = Math.Abs(p[i] - q[i]); max = Math.Max(max, d); if (d <= 3) continue; n++; int cx = i % pas / 3, cy = i / pas; g = Math.Min(g, cx); d1 = Math.Max(d1, cx); h = Math.Min(h, cy); b1 = Math.Max(b1, cy); }
+        return (max <= 12 && n < 200, n + " valeurs diffèrent de plus de 3 sur 255, " + max + " au plus" + (n == 0 ? "" : $", entre {g},{h} et {d1},{b1}"));
     }
 
     /// Trois octets par point ; pas : octets par ligne.

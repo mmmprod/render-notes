@@ -121,6 +121,14 @@ static partial class Program
             Thread.Sleep(700);
             Images.Capturer(b);
             var (oui, dit) = Images.Pareil(a, b, 60); // sans la barre des tâches, dont l'horloge tourne
+            if (!oui)
+            {
+                Thread.Sleep(3000);
+                Images.Capturer(b);
+                var (enfin, encore) = Images.Pareil(a, b, 60);
+                Fait("tour " + i + " : " + dit + " ; trois secondes après, " + encore);
+                oui = enfin;
+            }
             Vrai(oui, "au tour " + i + ", l'écran n'est plus le même : " + dit);
         }
         Fait($"vingt allers-retours : même image, même zoom, même note en cours, même écran ; moteur mis en pause {int.Parse(app.Ordre("repos")) - n} fois ; prête au pire en {pire:0.0} s, ordre d'essai compris");

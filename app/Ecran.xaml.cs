@@ -55,6 +55,9 @@ public sealed partial class Ecran : Page
 
     bool reduite;
     int demandes, pauses;
+    /// Les morceaux de vidéo déjà servis restaient en mémoire, parfois des centaines de Mo : ils sont rendus trois secondes après la dernière demande.
+    readonly System.Threading.Timer menage = new(_ => Ramasser());
+    static void Ramasser() => GC.Collect(2, GCCollectionMode.Aggressive, true, true);
 
     /// Fenêtre réduite, et elle seule : une fenêtre recouverte ou sur un autre écran reste au premier plan pour Windows.
     /// La page rend ses vidéos et ses images quand plus rien ne s'écrit ni ne se charge, puis son moteur est mis en pause.
@@ -72,7 +75,7 @@ public sealed partial class Ecran : Page
                 await Task.Delay(100);
                 if (!reduite) return;
             }
-            GC.Collect(2, GCCollectionMode.Aggressive, true, true); // les morceaux de vidéo déjà servis
+            Ramasser();
             // le moteur refuse la pause tant que la fenêtre lui paraît visible
             for (int i = 0; reduite && i < 20; i++, await Task.Delay(100))
                 try { if (await c.TrySuspendAsync()) { pauses++; return; } } catch (Exception e) when (e is COMException or InvalidOperationException) { }
@@ -120,6 +123,7 @@ public sealed partial class Ecran : Page
         {
             fin.Complete();
             Interlocked.Decrement(ref demandes);
+            menage.Change(3000, Timeout.Infinite);
         }
     }
 
