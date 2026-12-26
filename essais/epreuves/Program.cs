@@ -42,7 +42,7 @@ static partial class Program
             ("notes", "Notes identiques", _ => NotesIdentiques()),
             ("menage", "Ménage sans perte", _ => Menage()),
             ("nouveautes", "Charger, changer de dossier, grand ménage", _ => Nouveautes()),
-            ("glisser", "Glisser une vidéo sur l'app", _ => Glisser()),
+            ("glisser", "Glisser une vidéo sur l'app", f => { for (int i = 0; i < Math.Max(1, f); i++) Glisser(i); }),
             ("duree", "Tenue dans la durée", Duree),
             ("temoin", "Témoin : la même app avec la permission Internet", _ => Temoin()),
         };
@@ -293,14 +293,18 @@ static partial class Program
 
     /// Glisser un fichier sur l'app depuis un programme aux droits ordinaires, comme l'Explorateur chez une personne ;
     /// celui de la machine d'essai tourne en administrateur, et Windows ne laisse alors rien passer.
-    static void Glisser()
+    static void Glisser(int tour)
     {
         AssurerDossier();
         Vider(dehors);
-        const string nom = "glissée, été.mp4";
+        var nom = tour == 0 ? "glissée, été.mp4" : "glissée " + tour + ", été.mp4";
         var f = Path.Combine(dehors, nom);
         var dit = Path.Combine(dehors, "source.txt");
         File.Copy(Path.Combine(depot, "essais", "videos", Autre), f);
+        // ce que la page fait du fichier : sans cela, un raté ne dit rien
+        app.Js("window.pas=[];if(!window.suivie){suivie=true;const n=(...x)=>pas.push(new Date().toISOString().slice(17,23)+' '+x.join(' ')),a=toast,b=ouvrir,c=api,d=accueil;"
+            + "toast=(...x)=>{n('dit',x[0]);return a(...x)};accueil=(...x)=>{n('accueil');return d(...x)};ouvrir=async q=>{n('ouvrir',JSON.stringify(q));try{return await b(q)}finally{n('ouvrir, fini')}};"
+            + "api=async(...x)=>{const o=x[0].startsWith('/api/open');if(o)n('demande',x[0]);try{const r=await c(...x);if(o)n('réponse',JSON.stringify(r).slice(0,200));return r}catch(e){n('refus',x[0],e.message);throw e}}}");
         app.Devant();
         int id = Machine.LancerOrdinaire("\"" + Environment.ProcessPath + "\" source \"" + f + "\" \"" + dit + "\"");
         try
@@ -311,7 +315,12 @@ static partial class Program
             Machine.Glisser(250, 800, 1400, 760, () => Image("en_glissant"));
             Thread.Sleep(1000);
             Fait("la fenêtre d'où il vient : " + File.ReadAllText(dit));
-            Ouverte(nom);
+            try { Ouverte(nom); }
+            catch (TimeoutException)
+            {
+                foreach (var l in app.Textes("return [...pas,'titre '+document.title,'accueil '+!$('accueil').hidden,'message '+$('toast').hidden+' '+$('toast').textContent]")) Fait("page : " + l);
+                throw;
+            }
         }
         finally { try { System.Diagnostics.Process.GetProcessById(id).Kill(); } catch (ArgumentException) { } }
         var copie = Path.Combine(notes, Path.GetFileNameWithoutExtension(nom), nom);

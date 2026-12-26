@@ -8,7 +8,7 @@ namespace Annoter;
 /// Les fonctions de fichiers que Windows réserve aux apps enfermées : elles n'ouvrent que ce que la personne a donné.
 public sealed unsafe partial class DisqueWindows : IDisque
 {
-    const int AccesRefuse = 5, Introuvable = 2, CheminIntrouvable = 3, ExisteDeja = 183, DisqueFixe = 3;
+    const int AccesRefuse = 5, Introuvable = 2, CheminIntrouvable = 3, ExisteDeja = 183, PartageRefuse = 32, VerrouPose = 33, RemplacementRefuse = 1175, DisqueFixe = 3;
 
     public List<Entree> Lister(string dossier)
     {
@@ -50,11 +50,22 @@ public sealed unsafe partial class DisqueWindows : IDisque
     {
         var tmp = fichier + ".tmp";
         using (var s = Fichier(tmp, 0x40000000, 0, 2, FileAccess.Write)) s.Write(contenu);
-        for (int i = 0; ; i++) // un antivirus peut tenir le fichier un instant
+        Insister(() => Voir(fichier) == null ? MoveFileFromAppW(tmp, fichier) : ReplaceFileFromAppW(fichier, tmp, null, 2, 0, 0), fichier);
+    }
+
+    /// Un antivirus ou l'indexation lit un fichier tout neuf, et Windows refuse alors d'y toucher : on attend qu'il le lâche.
+    /// Une vraie interdiction, elle, est dite aussitôt ou presque.
+    static void Insister(Func<bool> geste, string nom)
+    {
+        for (long debut = Environment.TickCount64; !geste(); Thread.Sleep(40))
         {
-            if (Voir(fichier) == null ? MoveFileFromAppW(tmp, fichier) : ReplaceFileFromAppW(fichier, tmp, null, 2, 0, 0)) return;
-            if (i == 4) throw Erreur(fichier);
-            Thread.Sleep(40);
+            int patience = Marshal.GetLastPInvokeError() switch
+            {
+                PartageRefuse or VerrouPose => 5000,
+                AccesRefuse or RemplacementRefuse or RemplacementRefuse + 1 or RemplacementRefuse + 2 => 200,
+                _ => 0
+            };
+            if (Environment.TickCount64 - debut >= patience) throw Erreur(nom);
         }
     }
 
@@ -65,8 +76,8 @@ public sealed unsafe partial class DisqueWindows : IDisque
         if (!CreateDirectoryFromAppW(dossier, 0) && Marshal.GetLastPInvokeError() != ExisteDeja) throw Erreur(dossier);
     }
 
-    public void Deplacer(string de, string vers) { if (!MoveFileFromAppW(de, vers)) throw Erreur(de); }
-    public void Effacer(string fichier) { if (!DeleteFileFromAppW(fichier)) throw Erreur(fichier); }
+    public void Deplacer(string de, string vers) => Insister(() => MoveFileFromAppW(de, vers), de);
+    public void Effacer(string fichier) => Insister(() => DeleteFileFromAppW(fichier), fichier);
     public void EffacerDossier(string dossier) { if (!RemoveDirectoryFromAppW(dossier)) throw Erreur(dossier); }
 
     public long PlaceCorbeille(string fichier)

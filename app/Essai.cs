@@ -175,6 +175,16 @@ partial class Ecran
         Pas("remplacer d'un bloc", () => { d.Ecrire(f, "deux, plus long"u8.ToArray()); return Lu() == "deux, plus long" && d.Lister(sous).Count == 1 ? "relu, rien d'autre" : throw new IOException("lu : " + Lu() + ", " + d.Lister(sous).Count + " fichiers"); });
         Pas("voir la taille et la date", () => { var e = d.Voir(f)!.Value; return e.Taille == 15 && (DateTime.UtcNow - e.Modifie).Duration() < TimeSpan.FromMinutes(2) ? "justes" : throw new IOException(e.ToString()); });
         Pas("effacer l'image d'une note supprimée", () => { d.Effacer(f); return d.Voir(f) == null ? "parti" : throw new IOException("encore là"); });
+        // un autre programme lit le fichier pendant une seconde, comme le fait un antivirus
+        string Tenu(string g, Action geste)
+        {
+            var t = d.Creer(g);
+            var lache = Task.Run(async () => { await Task.Delay(1000); t.Dispose(); });
+            try { geste(); return "attendu, puis fait"; } finally { lache.Wait(); }
+        }
+        string neuf = Path.Combine(sous, "neuf.tmp"), range = Path.Combine(sous, "rangé.mp4");
+        Pas("ranger une copie qu'un autre programme lit", () => { var r = Tenu(neuf, () => d.Deplacer(neuf, range)); return d.Voir(range) != null && d.Voir(neuf) == null ? r : throw new IOException("mal rangée"); });
+        Pas("effacer un fichier qu'un autre programme lit", () => { var r = Tenu(neuf, () => d.Effacer(neuf)); d.Effacer(range); return d.Voir(neuf) == null ? r : throw new IOException("encore là"); });
         return string.Join('\n', l);
     }
 
