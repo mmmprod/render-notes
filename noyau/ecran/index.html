@@ -42,7 +42,22 @@ h1,h2{font-family:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;font-weight:
 
 #accueil,#menage{height:100%;overflow:auto;padding:30px clamp(20px,4vw,60px)}
 #accueil header,#menage header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:26px}
-#accueil h1,#menage h1{font-size:32px;margin-right:auto;min-width:0;overflow-wrap:anywhere}
+/* Le titre est un afficheur au fond d'un logement fraisé dans le châssis : bord biseauté, parois dans l'ombre, lèvre du bas qui prend la lumière, vitre par-dessus. */
+#accueil h1,#menage h1{position:relative;font-size:29px;margin:6px auto 6px 6px;min-width:0;overflow-wrap:anywhere;padding:11px 30px 13px 26px;border-radius:9px;color:#fbf7ff;
+background:radial-gradient(90% 130% at 30% 60%,#1b1620,#0c0a0e 62%,#070608);text-shadow:0 0 14px #da8cff66,0 0 3px #ffffff40;
+box-shadow:inset 0 5px 11px #000,inset 0 2px 4px #000c,inset 0 1px 2px #000,inset 4px 0 7px #0009,inset -4px 0 7px #0009,inset 0 0 18px #0008,inset 0 -1px 0 #ffffff1c,inset 0 -3px 6px #ffffff08,0 0 0 1px #0d0d0d,0 0 0 5px #3c3c3c,inset 0 0 0 1px #000,0 -1px 0 5px #1b1b1b,0 1px 0 6px #ffffff2e,0 0 0 6px #171717}
+#accueil h1::after,#menage h1::after{content:"";position:absolute;inset:2px 3px 54%;border-radius:7px 7px 40% 40%/7px 7px 14px 14px;background:linear-gradient(#ffffff17,#ffffff05);pointer-events:none}
+/* Les filtres : des touches dans une gorge, chacune avec son voyant. */
+#filtres{gap:8px;width:max-content;max-width:100%;padding:8px 10px;margin:-4px 0 0;border-radius:11px;background:linear-gradient(#1b1b1b,#242424);box-shadow:var(--puits)}
+#filtres button{padding:6px 13px;font-size:14px}
+#filtres #tailles{gap:8px}
+#filtres>i{width:2px;align-self:stretch;margin:2px 5px;background:#0c0c0c;box-shadow:1px 0 0 #ffffff1f}
+#filtres [data-f]::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--c,#cfcfcf);box-shadow:0 0 0 1px #111}
+#filtres [aria-pressed=true]{background:var(--c,linear-gradient(155deg,#ae56e8,#8631c6 42%,#651ea0));color:var(--e,#fff);font-weight:700;text-shadow:none}
+#filtres [data-f][aria-pressed=true]::before{background:var(--e,#fff)}
+#meilleures::before{content:"★";color:#da8cff;margin-right:7px}
+#meilleures[aria-pressed=true]::before{color:inherit}
+#meilleures::after{content:"";display:inline-block;width:6px;height:6px;margin:0 1px 3px 10px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #accueil h2,#menage h2{font-size:18px;margin:28px 0 14px}
 #accueil .pli{font:inherit;background:none;border:0;padding:4px 8px 4px 0;box-shadow:none}
 #accueil .pli::before{content:"";display:inline-block;width:8px;height:8px;margin:0 12px 2px 3px;border:solid var(--texte);border-width:0 2px 2px 0;transform:rotate(-45deg)}
@@ -119,11 +134,11 @@ dialog p{color:var(--sourd);margin:0 0 10px}
 #renommerDit:not(:empty){color:#fff;background:#a80c12;border-radius:7px;padding:8px 12px}
 #renommerDit:empty,#renommerOu:empty{display:none}
 #renommerOu{color:var(--texte)}
-#menu{position:fixed;z-index:5;background:linear-gradient(#525252,#424242);border-radius:9px;padding:5px;box-shadow:var(--plaque)}
-#menu button{display:block;width:100%;text-align:left;background:none;box-shadow:none;padding:8px 16px}
-#menu button:hover,#menu button:focus-visible{background:#8631c6;color:#fff}
+:is(#menu,#criteres){position:fixed;z-index:5;background:linear-gradient(#525252,#424242);border-radius:9px;padding:5px;box-shadow:var(--plaque)}
+:is(#menu,#criteres) button{display:block;width:100%;text-align:left;background:none;box-shadow:none;padding:8px 16px}
+:is(#menu,#criteres) button:is(:hover,:focus-visible,[aria-checked=true]){background:#8631c6;color:#fff}
 #menu #menuEffacer:is(:hover,:focus-visible){background:var(--rouge)}
-#menu [hidden]{display:none}
+:is(#menu,#criteres) [hidden]{display:none}
 #menuColler{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #coller p{overflow-wrap:anywhere}#coller .rang{margin-top:22px;justify-content:flex-end}
 dialog .chemin{display:flex;gap:10px;align-items:center;background:var(--creux);box-shadow:var(--puits);border-radius:9px;padding:8px 8px 8px 14px;margin-bottom:9px;user-select:text}
@@ -259,6 +274,7 @@ textarea::placeholder{color:#a8a8a8}
   <header><h1 id="question"></h1><span id="version"></span><button id="annulerRaccord" data-en="Cancel the comparison">Annuler le raccord</button><button class="ico" id="versReglages" data-en="Settings">Réglages</button><button class="ico" id="versMenage" data-en="Clean up">Faire le ménage</button><button class="fort ico" id="ouvrir" data-en="Load a video">Charger une vidéo</button>
     <p id="garde"></p>
     <p data-en="You can also drop a video here. The app keeps a copy with your notes, the original stays where it is.">Tu peux aussi glisser une vidéo ici. L'app en range une copie avec tes notes, l'originale ne bouge pas.</p></header>
+  <div id="filtres" class="rang" role="group" aria-label="Montrer seulement" data-en-aria-label="Show only"><button class="garde" data-f="garde" aria-pressed="false" data-en="Keep">On garde</button><button class="refuse" data-f="refuse" aria-pressed="false" data-en="Don't keep">On garde pas</button><button class="refait" data-f="refait" aria-pressed="false" data-en="Redo">On refait</button><button data-f="" aria-pressed="false" title="Ni gardé, ni refusé, ni à refaire" data-en-title="Not kept, not refused, not to redo" data-en="To decide">À décider</button><i></i><span class="rang" id="tailles"></span><i></i><button id="meilleures" aria-haspopup="menu" aria-pressed="false" data-en="Best rated">Meilleures notes</button><button class="nu" id="toutMontrer" hidden data-en="Show all">Tout montrer</button></div>
   <div id="recents"><p data-en="Looking for your latest renders…">Recherche de tes derniers rendus…</p></div>
   <div id="choix" class="rang" hidden><p role="status"><b></b><small></small></p><button id="choixOu" title="Ouvrir le dossier dans l'Explorateur, la prise sélectionnée" data-en-title="Open the folder in File Explorer, with the take selected" data-en="Open folder">Ouvrir le dossier</button><button id="choixNom" data-en="Rename">Renommer</button><button id="choixNon"></button><button id="choixOui"></button><button id="choixSauf" class="oui"></button></div>
 </main>
@@ -287,6 +303,7 @@ textarea::placeholder{color:#a8a8a8}
   <div class="rang fin"><button class="fort" id="finReglages" data-en="Close">Fermer</button></div>
 </dialog>
 
+<div id="criteres" role="menu" hidden></div>
 <div id="menu" role="menu" hidden><button role="menuitem" id="menuCopier" data-en="Copy rating">Copier la note</button><button role="menuitem" id="menuColler"></button><button role="menuitem" id="menuEffacer" data-en="Delete from disk">Effacer du disque</button></div>
 <dialog id="coller" aria-labelledby="collerTitre">
   <h2 id="collerTitre" data-en="Replace the rating?">Remplacer la note ?</h2>
@@ -425,28 +442,49 @@ async function figer(v,id){
 }
 // Au-delà des vingt-quatre premières, une vidéo ne se charge que quand on arrive dessus : des centaines de rendus notés ne pèsent rien.
 const tardives=new IntersectionObserver(l=>{ for(const {target:m,isIntersecting} of l) if(isIntersecting){ tardives.unobserve(m); m.src=m.dataset.src } },{root:$('accueil'),rootMargin:'300px'})
+// Les filtres : dans un groupe ils s'ajoutent, d'un groupe à l'autre ils se croisent. Rien de coché montre tout, et rien ne reste coché d'un lancement à l'autre.
+const choisis=new Set(), tailles=new Set(), filtrer=()=>choisis.size+tailles.size>0||!!classe
+// Le classement : la mieux notée d'abord, par un critère ou par la note globale ; à égalité, la mieux notée en tout, puis la plus récente. Ce qui n'a pas d'étoile là-dessus n'y est pas.
+let classe=''
+const etoileDe=it=>classe==='globale'?it.mean:it.stars&&it.stars[classe]
+const TAILLES=['480p','720p','1080p','4K']
+const taille=it=>{ const t=it.thumb||it.dim; return t&&definition(...t.split('x').map(Number)) }
+// Une vidéo dont la taille ne se lit pas dans le fichier passe : l'écran la mesure en la chargeant, puis la retire au besoin.
+const montre=(k,it)=>(!classe||etoileDe(it))&&(!choisis.size||choisis.has(it.decision||''))&&(!tailles.size||k==='video'&&it.gone===undefined&&(!taille(it)||tailles.has(taille(it))))
+function touches(noms){ const z=$('tailles'); for(const t of noms){ if([...z.children].some(b=>b.dataset.t===t)) continue
+    const b=document.createElement('button'); b.dataset.t=b.textContent=t; b.setAttribute('aria-pressed',false); b.onclick=()=>cocherFiltre(tailles,t); z.append(b) }
+  z.append(...[...z.children].sort((a,b)=>rangTaille(a.dataset.t)-rangTaille(b.dataset.t))) }
+const rangTaille=t=>t.endsWith('K')?parseInt(t)*540:parseInt(t)
+function cocherFiltre(l,v){ if(!l.delete(v)) l.add(v); filtres() }
+function filtres(){ for(const b of $('filtres').querySelectorAll('[data-t],[data-f]')) b.setAttribute('aria-pressed',b.dataset.t?tailles.has(b.dataset.t):choisis.has(b.dataset.f))
+  $('toutMontrer').hidden=!filtrer(); combien={video:24,image:24}; lister() }
+for(const b of $('filtres').querySelectorAll('[data-f]')) b.onclick=()=>cocherFiltre(choisis,b.dataset.f)
+$('toutMontrer').onclick=()=>{ choisis.clear(); tailles.clear(); classer('') }
+touches(TAILLES)
 // La liste se relit quand on revient sur la fenêtre : une vidéo téléchargée entre-temps y apparaît.
 let vus='', liste=null, encore=false
 // Demandée pendant qu'elle se lit déjà, elle se relit après : un dossier ajouté à ce moment-là se montre quand même.
 function lister(){ encore=true; return liste??=(async()=>{ try{ while(encore){ encore=false; await relire() } }finally{ liste=null } })() }
 async function relire(){
-  let r; try{ const q=await api('/api/settings'); lieux=q.places; plis??=q.folded; r=await api('/api/recents?video='+combien.video+'&image='+combien.image) }catch(e){ if(!vus) $('recents').textContent=tr('Liste impossible à lire : ','The list could not be read: ')+e.message; return }
-  const s=JSON.stringify([r,lieux]); if(s===vus||$('accueil').hidden) return; vus=s
+  let r; try{ const q=await api('/api/settings'); lieux=q.places; plis??=q.folded; r=await api('/api/recents?video='+combien.video+'&image='+combien.image+(filtrer()?'&all=1':'')+(tailles.size?'&sizes=1':'')) }catch(e){ if(!vus) $('recents').textContent=tr('Liste impossible à lire : ','The list could not be read: ')+e.message; return }
+  const trouves={video:r.video.length,image:r.image.length}
+  touches(new Set(r.video.map(taille).filter(Boolean))); if(filtrer()) for(const k in trouves){ const l=r[k].filter(it=>montre(k,it)); trouves[k]=l.length; if(classe) l.sort((a,b)=>etoileDe(b)-etoileDe(a)||b.mean-a.mean); r[k]=l.slice(0,combien[k]) }
+  const s=JSON.stringify([r,lieux,trouves,filtrer(),classe]); if(s===vus||$('accueil').hidden) return; vus=s
   const zone=$('recents'), posees=new Map([...zone.querySelectorAll('.voile')].map(v=>[v.dataset.id,v])), dessins=new Map([...zone.querySelectorAll('.vue>[src]')].map(m=>[m.dataset.de,m])); zone.textContent='' // une question posée reste sur sa prise
   for(const [k,titre] of [['video',tr('Dernières vidéos','Latest videos')],['image',tr('Dernières images','Latest images')]]){
     if(!r[k].length) continue
     const h=document.createElement('h2'), t=document.createElement('button'), g=document.createElement('div'), voir=document.createElement('button'); g.className='grille'
-    t.className='pli'; t.textContent=titre; const nb=document.createElement('small'); nb.textContent=r.total[k].toLocaleString(PAYS)+(r.rated[k]?tr(', dont '+r.rated[k]+(r.rated[k]>1?' notées':' notée'),', '+r.rated[k]+' rated'):''); t.append(nb); h.append(t)
+    t.className='pli'; t.textContent=classe?(k==='video'?tr('Meilleures vidéos, ','Best videos, '):tr('Meilleures images, ','Best images, '))+$('meilleures').textContent.toLowerCase():titre; const nb=document.createElement('small'); nb.textContent=filtrer()?trouves[k].toLocaleString(PAYS)+tr(' sur ',' of ')+r.total[k].toLocaleString(PAYS):r.total[k].toLocaleString(PAYS)+(r.rated[k]?tr(', dont '+r.rated[k]+(r.rated[k]>1?' notées':' notée'),', '+r.rated[k]+' rated'):''); t.append(nb); h.append(t)
     voir.className='plus'; voir.textContent=tr('Voir plus','Show more'); voir.onclick=()=>{ combien[k]+=48; lister() }
-    const pli=()=>{ t.setAttribute('aria-expanded',!plis[k]); g.hidden=!!plis[k]; voir.hidden=!!plis[k]||r.total[k]<=r[k].length }; pli()
+    const pli=()=>{ t.setAttribute('aria-expanded',!plis[k]); g.hidden=!!plis[k]; voir.hidden=!!plis[k]||(filtrer()?trouves:r.total)[k]<=r[k].length }; pli()
     t.onclick=()=>{ plis[k]=!plis[k]; pli(); api('/api/settings',{folded:{[k]:plis[k]}}).catch(e=>toast(e.message)) }
     for(const it of r[k]){
       const parti=it.gone!==undefined, b=document.createElement('button'), c=document.createElement('div'); c.className='case'; c.dataset.id=it.id; b.className='carte'+(parti?' parti':'')+(it.seen?' vu':'')+(it.done?' fait':'')+(it.decision?' '+it.decision:''); b.title=it.dir+'\\'+it.name
       const v=document.createElement('span'); v.className='vue'
       const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'&&!parti&&!it.thumb?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
-      if(deja); else if(parti){ m.alt=''; if(it.gone) m.src='/image/'+it.id+'/'+it.gone } else if(it.thumb){ m.alt=''; m.src='/vignette/'+it.id } else if(k==='video'){m.preload='metadata';m.muted=true;const src='/media/'+it.id+'#t=1'; if(g.childElementCount<24) m.src=src; else{ m.dataset.src=src; tardives.observe(m) } m.addEventListener('loadeddata',()=>{ marquer(v,m.videoWidth,m.videoHeight); figer(m,it.id) },{once:true})}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
+      if(deja); else if(parti){ m.alt=''; if(it.gone) m.src='/image/'+it.id+'/'+it.gone } else if(it.thumb){ m.alt=''; m.src='/vignette/'+it.id } else if(k==='video'){m.preload='metadata';m.muted=true;const src='/media/'+it.id+'#t=1'; if(g.childElementCount<24) m.src=src; else{ m.dataset.src=src; tardives.observe(m) } m.addEventListener('loadeddata',()=>{ marquer(v,m.videoWidth,m.videoHeight); figer(m,it.id).then(()=>{ if(tailles.size&&!taille(it)) lister() }) },{once:true})}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
       v.append(m); if(k==='video'&&!parti&&(it.thumb||m.videoWidth)) marquer(v,...it.thumb?it.thumb.split('x').map(Number):[m.videoWidth,m.videoHeight])
-      if(it.decision||it.mean){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(it.mean){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,it.mean.toLocaleString(PAYS)) } v.append(a) }
+      const etoile=classe?etoileDe(it):it.mean; if(it.decision||etoile){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(etoile){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,etoile.toLocaleString(PAYS)) } v.append(a) }
       const n=document.createElement('b'); n.textContent=it.name
       const s=document.createElement('small'); s.textContent=new Date(it.mod*1000).toLocaleString(PAYS,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', '+it.dir
       b.append(v,n,s)
@@ -462,6 +500,7 @@ async function relire(){
   if(r.cut){const c=document.createElement('p');c.textContent=tr('Beaucoup de dossiers à parcourir : un fichier rangé très profond peut manquer ici. Dans ce cas, passe par « Charger une vidéo ».','Many folders to go through: a file stored very deep may be missing here. In that case, use “Load a video”.');zone.append(c)}
   if(!lieux.length){ const p=document.createElement('p'), b=document.createElement('button'); p.textContent=tr('Pour commencer, donne à l\'app le dossier où tu ranges tes rendus. Elle ne verra que celui-là et ce qu\'il contient ; tes notes iront dedans, dans « NOTES_RENDUS ».','To start, give the app the folder where you keep your renders. It will only see that one and what is inside it; your notes will go there, in “NOTES_RENDUS”.')
     b.className='fort'; b.textContent=tr('Choisir mon dossier','Choose my folder'); b.onclick=ajouterDossier; zone.prepend(p,b) }
+  else if(!zone.firstChild&&filtrer()) zone.innerHTML='<p>'+(classe?tr('Rien de noté là-dessus.','Nothing rated on this.'):tr('Rien avec ces filtres.','Nothing matches these filters.'))+'</p>'
   else if(!zone.firstChild) zone.innerHTML='<p>'+tr('Aucune vidéo ni image dans les dossiers regardés. Charge un fichier avec le bouton violet, glisse-le ici, ou ajoute un dossier dans « Réglages ».','No video or image in the folders the app looks in. Load a file with the purple button, drop it here, or add a folder in “Settings”.')+'</p>'
 }
 
@@ -543,15 +582,15 @@ function retirer(it){ const b=document.createElement('button'); b.className='jet
   b.onclick=async()=>{ try{ await api('/api/settings',{hide:it.id}); vus=''; lister(); toast(tr('Retiré de la liste. Ses notes restent sur ton disque.','Off the list. Its notes stay on your disk.')) }catch(e){ toast(e.message,9000) } }
   return b }
 const finJeter=()=>{ for(const v of document.querySelectorAll('.voile')) v.remove() }
-addEventListener('keydown',e=>{ if(e.key!=='Escape'||document.querySelector('dialog[open]')||!$('menu').hidden) return; finJeter(); if(coches.size&&!(reponses&&reponses.etat==='part')) $('choixNon').click() },true)
+addEventListener('keydown',e=>{ if(e.key!=='Escape'||document.querySelector('dialog[open]')||!$('menu').hidden||!$('criteres').hidden) return; finJeter(); if(coches.size&&!(reponses&&reponses.etat==='part')) $('choixNon').click() },true)
 
 // Clic droit : effacer pour de bon. L'app montre d'abord ce qui part et où ça sert ; seuls ces fichiers-là partent.
 let choisi=null
-const fermerMenu=()=>{ $('menu').hidden=true }
+const fermerMenu=()=>{ $('menu').hidden=$('criteres').hidden=true }
 function menuDe(it,b,e){ choisi=it; const m=$('menu'), r=b.getBoundingClientRect(); m.hidden=false
   $('menuCopier').hidden=!it.done; $('menuColler').hidden=!copiee||copiee.id===it.id; if(copiee) $('menuColler').textContent=tr('Coller la note de ','Paste rating from ')+copiee.name
   m.style.left=clamp(e.clientX||r.left+20,0,innerWidth-m.offsetWidth-4)+'px'; m.style.top=clamp(e.clientY||r.top+20,0,innerHeight-m.offsetHeight-4)+'px'; m.querySelector('button:not([hidden])').focus({focusVisible:false}) }
-addEventListener('pointerdown',e=>{ if(!$('menu').contains(e.target)) fermerMenu() },true)
+addEventListener('pointerdown',e=>{ if(!e.target.closest('#menu,#criteres,#meilleures')) fermerMenu() },true)
 addEventListener('keydown',e=>{ if(e.key==='Escape') fermerMenu() },true)
 // Chaque bouton répond au clic : il s'enfonce et un halo violet en part. Le halo reste seul si Windows est réglé sans animations.
 const immobile=matchMedia('(prefers-reduced-motion: reduce)')
@@ -1102,6 +1141,11 @@ function rendre(tout=true){
 }
 const STYLES=[['Animé, 3D peinte','Animated, painted 3D'],['Animé, 3D lisse','Animated, smooth 3D'],['Animé, dessin 2D','Animated, 2D drawing'],['Prise de vue réelle','Live action'],['Autre','Other']]
 const CRITERES=[['prompt','Fidèle à ma demande','Matches my request'],['lumiere','Lumière','Lighting'],['qualite','Qualité graphique','Visual quality'],['decor','Rendu du décor','Environment rendering'],['scene','Mise en scène','Directing'],['jeu','Jeu d\'acteur','Acting'],['coherence','Cohérence et logique','Consistency and logic'],['physique','Physique','Physics']] // les mêmes que dans Rendu.cs
+for(const [k,fr,en] of [['globale','Note globale','Overall mark'],...CRITERES]){ const b=dire(document.createElement('button'),fr,en); b.dataset.k=k; b.setAttribute('role','menuitemradio'); b.setAttribute('aria-checked',false); b.onclick=()=>{ fermerMenu(); classer(classe===k?'':k) }; $('criteres').append(b) } // recliquer l'enlève
+function classer(k){ classe=k; const b=$('meilleures'), c=k&&$('criteres').querySelector('[data-k='+k+']'); b.setAttribute('aria-pressed',!!k); dire(b,c?c.dataset.fr:'Meilleures notes',c?c.dataset.en:'Best rated')
+  for(const x of $('criteres').children) x.setAttribute('aria-checked',x===c); filtres() }
+$('meilleures').onclick=()=>{ const m=$('criteres'), r=$('meilleures').getBoundingClientRect(); if(!m.hidden) return fermerMenu(); m.hidden=false
+  m.style.left=clamp(r.left,0,innerWidth-m.offsetWidth-4)+'px'; m.style.top=clamp(r.bottom+6,0,innerHeight-m.offsetHeight-4)+'px'; (m.querySelector('[aria-checked=true]')||m.firstChild).focus({focusVisible:false}) }
 for(const [k,en] of STYLES) $('genre').add(dire(new Option('',k),k,en))
 for(const [k,fr,en] of CRITERES){
   const l=document.createElement('div'); l.className='critere'; l.dataset.k=k; l.setAttribute('role','group'); dire(l,fr,en,'aria-label')
@@ -1193,7 +1237,7 @@ live.onerror=()=>{ if(cur) etat(tr('Le programme est fermé : relance-le avant d
 live.onopen=()=>{ if(cur&&$('etat').className) save(true) }
 const depart=new URLSearchParams(location.search).get('ouvrir')
 fetch('/api/ping').then(r=>r.text()).then(t=>{ version=t.replace('annoter ',''); $('version').textContent='Version '+version; if(!$('accueil').hidden) document.title=titre+version })
-accueil().then(async()=>{ if(depart) return ouvrir({path:depart})
+accueil().finally(()=>window.chrome?.webview?.postMessage('pret')).then(async()=>{ if(depart) return ouvrir({path:depart})
   const q=(await api('/api/settings')).last; if(!q) return
   await api('/api/settings',{last:{path:'',frame:0}}); ouvrir(q) }).catch(()=>{}) // oublié avant d'être rouvert : un fichier qui ferait tomber l'app ne la bloque pas
 </script>

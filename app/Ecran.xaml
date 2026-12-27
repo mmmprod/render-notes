@@ -3,5 +3,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:wv2="using:Microsoft.UI.Xaml.Controls"
     Background="#3a3a3a">
-    <wv2:WebView2 x:Name="Web" />
+    <Grid x:Name="Fond">
+        <wv2:WebView2 x:Name="Web" />
+        <!-- Par-dessus la page le temps qu'elle montre sa liste. Fenêtre étroite ou très large, le nom, en bas à gauche, reste entier. -->
+        <Border x:Name="Lancement" IsHitTestVisible="False">
+            <Border.OpacityTransition>
+                <ScalarTransition Duration="0:0:0.3" />
+            </Border.OpacityTransition>
+            <Border.Background>
+                <ImageBrush ImageSource="ms-appx:///Assets/Lancement.jpg" Stretch="UniformToFill" AlignmentX="Left" AlignmentY="Bottom" />
+            </Border.Background>
+        </Border>
+    </Grid>
 </Page>

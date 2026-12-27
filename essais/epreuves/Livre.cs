@@ -3,7 +3,7 @@ namespace Annoter.Essais;
 /// Le paquet à donner, sans aucun code d'essai : l'app n'obéit à rien ni ne répond, tout se fait à la souris et se lit à l'écran.
 static partial class Program
 {
-    const string Nom = "Render Notes 2.9.3";
+    const string Nom = "Render Notes 2.9.4";
 
     static int Livre(string famille, string ou, string dossier)
     {

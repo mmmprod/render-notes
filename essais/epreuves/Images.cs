@@ -7,7 +7,7 @@ namespace Annoter.Essais;
 /// L'écran et les fichiers d'images de Windows, rendus en points bruts à Numero et Comparaison.
 static class Images
 {
-    static Bitmap Ecran()
+    public static Bitmap Ecran()
     {
         var r = System.Windows.Forms.Screen.PrimaryScreen!.Bounds;
         var b = new Bitmap(r.Width, r.Height, PixelFormat.Format24bppRgb);

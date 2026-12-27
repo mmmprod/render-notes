@@ -16,7 +16,7 @@ public sealed record Reponse(int Code, string Type, byte[] Corps, string? Plage 
 /// de Windows, `reglages` est le fichier où l'app garde ses réglages.
 public sealed partial class Noyau
 {
-    const string Version = "2.9.3";
+    const string Version = "2.9.4";
     const int Morceau = 2 << 20; // l'écran web lit chaque réponse d'un bloc : une vidéo part par morceaux
 
     static readonly byte[] page = Ressource("index.html");
@@ -360,11 +360,13 @@ public sealed partial class Noyau
         var pretes = disque.Lister(Vignettes).Where(e => e.Nom.Contains('_')).GroupBy(e => e.Nom[..e.Nom.IndexOf('_')]).ToDictionary(g => g.Key, g => g.First().Nom);
         if (!coupe) RangerVignettes(tout, pretes);
         if (tout.Count > 0 && Interlocked.Exchange(ref prepare, 1) == 0) Task.Run(Preparer);
+        // Un filtre ou un classement de l'écran cherche dans tout, pas seulement dans ce qui est montré ; par définition, il lui faut aussi les dimensions.
+        bool filtre = Arg(d, "all") == "1", mesure = Arg(d, "sizes") == "1";
         return Json(j =>
         {
             foreach (var genre in new[] { "video", "image" })
                 // les plus récents, et tous ceux qui sont notés : ceux-là ne passent jamais derrière « Voir plus »
-                j.Cle(genre).Liste(tout.Where(e => e.Genre == genre).Where((e, i) => i < Math.Max(24, int.TryParse(Arg(d, genre), out var n) ? n : 0) || comptes.GetValueOrDefault(e.Cle)?.Traite == true), e => j.Objet(() =>
+                j.Cle(genre).Liste(tout.Where(e => e.Genre == genre).Where((e, i) => filtre || i < Math.Max(24, int.TryParse(Arg(d, genre), out var n) ? n : 0) || comptes.GetValueOrDefault(e.Cle)?.Traite == true), e => j.Objet(() =>
                 {
                     bool ouvert = comptes.TryGetValue(e.Cle, out var c), vu;
                     lock (verrou) vu = ouvert || vus.ContainsKey(e.Cle);
@@ -372,8 +374,10 @@ public sealed partial class Noyau
                     j.Cle("id").Texte(id); j.Cle("name").Texte(e.Nom); j.Cle("dir").Texte(Court(e.Dossier)); j.Cle("kind").Texte(genre);
                     j.Cle("size").Entier(e.Taille); j.Cle("mod").Entier(e.Modifie); j.Cle("notes").Entier(c?.Notes?.Count ?? 0); j.Cle("seen").Oui(vu); j.Cle("done").Oui(c?.Traite == true);
                     if (c?.Moyenne is { } m) j.Cle("mean").Reel(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10); // même arrondi que dans NOTES.md
+                    if (filtre && c?.Etoiles.ToList() is { Count: > 0 } etoiles) j.Cle("stars").Objet(() => { foreach (var (k, n) in etoiles) j.Cle(k).Entier(n); });
                     if (c?.Bilan is { Decision: not "" } g) j.Cle("decision").Texte(g.Decision);
                     if (pretes.GetValueOrDefault(CleVignette(e)) is { } image) { lock (verrou) vignettes[id] = image; j.Cle("thumb").Texte(image[(image.IndexOf('_') + 1)..^4]); }
+                    else if (mesure && e is { Genre: "video", Notes: null } && Dimensions(e) is var (large, haut)) j.Cle("dim").Texte($"{large}x{haut}");
                     if (e.Notes is { } chez)
                     {
                         lock (verrou) dossiers[id] = chez;
@@ -384,6 +388,17 @@ public sealed partial class Noyau
             j.Cle("rated").Objet(() => { foreach (var g in tout.Where(e => comptes.GetValueOrDefault(e.Cle)?.Traite == true).GroupBy(e => e.Genre)) j.Cle(g.Key).Entier(g.Count()); });
             j.Cle("cut").Oui(coupe);
         });
+    }
+
+    readonly Dictionary<string, (int, int)?> dimensions = []; // lues une fois par fichier
+
+    (int L, int H)? Dimensions(Element e)
+    {
+        var cle = CleVignette(e);
+        lock (verrou) if (dimensions.TryGetValue(cle, out var su)) return su;
+        (int, int)? lu = null;
+        try { using var s = disque.Ouvrir(e.Chemin); lu = Mp4.Dimensions(s); } catch (IOException) { return null; } // occupée ailleurs : une autre fois
+        lock (verrou) return dimensions[cle] = lu;
     }
 
     // ---------- vignettes ----------

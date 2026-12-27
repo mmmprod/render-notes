@@ -149,6 +149,7 @@ sealed class Rendu
         Moyenne is { } m ? "★ " + Json.Nombre(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10).Replace('.', Francais ? ',' : '.') : "" }.Where(t => t != ""));
 
     /// La moyenne des critères notés, sur 5 ; rien si aucun ne l'est. Une note des versions 1.1 et 1.2, sur 10, est ramenée sur 5.
+    public IEnumerable<(string Critere, int Note)> Etoiles => criteres.Select(c => (c.Cle, Etoile(c.Cle))).Where(e => e.Item2 > 0);
     public double? Moyenne => criteres.Select(c => Etoile(c.Cle)).Where(v => v > 0).ToList() is { Count: > 0 } l ? (double)l.Sum() / l.Count : Bilan?.Sur10 / 2.0;
 
     /// La note du rendu entier, en toutes lettres ; vide si aucun critère n'est noté.

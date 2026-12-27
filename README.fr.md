@@ -25,7 +25,7 @@ Gratuit, code ouvert, sans compte. Rien ne sort de ton PC.
 
 **Ton goût, en étoiles.** Est-ce bien ce que tu avais demandé ? Lumière, qualité graphique, rendu du décor, mise en scène, jeu d'acteur, cohérence et logique, physique. Note ce qui compte, laisse le reste, tu as une note globale. Avec le temps, tes notes disent ce que tu aimes.
 
-**On garde, on garde pas, on refait.** Un clic par prise. De retour à la liste, les prises gardées sont cerclées de vert, les refusées de rouge, celles à refaire d'orange, chacune avec sa note globale et sa définition. Clic droit sur une prise pour copier sa note, clic droit sur une autre pour la coller. Ton assistant lit la même décision.
+**On garde, on garde pas, on refait.** Un clic par prise. De retour à la liste, les prises gardées sont cerclées de vert, les refusées de rouge, celles à refaire d'orange, chacune avec sa note globale et sa définition. Clic droit sur une prise pour copier sa note, clic droit sur une autre pour la coller. En haut de la liste, coche ce que tu veux voir : gardées, refusées, à refaire, à décider, 480p, 720p, 1080p, 4K. *Meilleures notes* classe tes prises par le critère que tu choisis, la mieux notée d'abord. Ton assistant lit la même décision.
 
 **Des prises bien rangées.** Coche une prise pour ouvrir son dossier dans l'Explorateur, ou pour lui donner un nom qui parle : ses notes, ses étoiles et ta décision suivent, et l'ancien nom reste écrit dans les notes. Coche les mauvaises et jette-les ensemble : elles vont à la Corbeille, et l'app te prévient si un de tes documents s'en sert encore.
 

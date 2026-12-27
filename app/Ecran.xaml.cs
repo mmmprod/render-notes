@@ -26,8 +26,22 @@ public sealed partial class Ecran : Page
         barre.ForegroundColor = barre.ButtonForegroundColor = barre.ButtonHoverForegroundColor = barre.ButtonPressedForegroundColor = Gris(0xf3);
         barre.InactiveForegroundColor = barre.ButtonInactiveForegroundColor = Gris(0xa0);
         barre.ButtonHoverBackgroundColor = Gris(0x4a); barre.ButtonPressedBackgroundColor = Gris(0x1c);
-        Loaded += async (_, _) => await Ouvrir();
+#if ESSAI
+        Chronometrer();
+#endif
+        Loaded += async (_, _) => { _ = Secours(); await Ouvrir(); };
     }
+
+    /// L'image de lancement s'efface dès que la page dit que sa liste est là : rien ne l'attend. Puis elle rend sa mémoire.
+    async void Decouvrir()
+    {
+        Lancement.Opacity = 0;
+        await Task.Delay(400);
+        Fond.Children.Remove(Lancement);
+    }
+
+    /// Une page qui ne dit rien ne doit pas rester cachée.
+    async Task Secours() { await Task.Delay(10000); Decouvrir(); }
 
     async Task Ouvrir()
     {
@@ -44,6 +58,7 @@ public sealed partial class Ecran : Page
         c.AddWebResourceRequestedFilter(Site + "*", CoreWebView2WebResourceContext.All);
         c.WebResourceRequested += Repondre;
         c.NavigationStarting += (_, e) => e.Cancel = !libre && !e.Uri.StartsWith(Site, StringComparison.Ordinal);
+        c.WebMessageReceived += (_, _) => Decouvrir();
         c.NewWindowRequested += (_, e) => e.Handled = true;
         var depot = new Depot(Recevoir);
         CoreDragDropManager.GetForCurrentView().TargetRequested += (_, a) => a.SetTarget(depot);

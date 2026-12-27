@@ -11,7 +11,16 @@ namespace Annoter;
 /// l'app l'exécute avec ses propres droits et répond à côté. Aucun port ouvert, l'enceinte n'est pas changée.
 partial class Ecran
 {
-    partial void Essai() { _ = Obeir(); }
+    partial void Essai() { Web.CoreWebView2.WebMessageReceived += (_, _) => Dater("liste"); _ = Obeir(); }
+
+    /// Quand l'image de lancement est là, quand la liste l'est, en millisecondes depuis le départ du programme. Le fichier « sansimage » la retire, pour comparer.
+    string temps = "";
+    void Dater(string quoi) => temps += quoi + "=" + (int)(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds + ";";
+    void Chronometrer()
+    {
+        if (File.Exists(Path.Combine(ApplicationData.Current.LocalFolder.Path, "sansimage"))) { Fond.Children.Remove(Lancement); return; }
+        ((Windows.UI.Xaml.Media.ImageBrush)Lancement.Background).ImageOpened += (_, _) => Dater("image");
+    }
 
     async Task Obeir()
     {
@@ -63,6 +72,7 @@ partial class Ecran
             "disque" => Disque(l[0]),
             "bac" => await Task.Run(() => Bac(l[0])),
             "repos" => Repos(l[0]),
+            "temps" => temps + "couverte=" + (Fond.Children.Count - 1),
             "ramasser" => await Web.CoreWebView2.CallDevToolsProtocolMethodAsync("HeapProfiler.collectGarbage", "{}"),
             _ => throw new ArgumentException("ordre inconnu : " + quoi)
         };

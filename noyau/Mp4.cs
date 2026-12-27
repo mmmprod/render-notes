@@ -71,14 +71,30 @@ sealed class Mp4
         catch (Exception e) when (e is IOException or ArgumentException or IndexOutOfRangeException or OverflowException or NullReferenceException or InvalidOperationException) { return null; }
     }
 
+    static ReadOnlyMemory<byte>? Piste(ReadOnlyMemory<byte> moov)
+    {
+        foreach (var (nom, corps) in Boites(moov))
+            if (nom == "trak" && Dans(corps, "mdia", "hdlr") is { Length: >= 12 } h && h.Span[8..12].SequenceEqual("vide"u8)) return corps;
+        return null;
+    }
+
+    /// Largeur et hauteur seules, sans dérouler les images ; rien si elles ne se lisent pas.
+    public static (int L, int H)? Dimensions(Stream s)
+    {
+        try
+        {
+            if (Index(s) is not { } moov || Dans(Piste(moov), "mdia", "minf", "stbl", "stsd") is not { Length: >= 44 } stsd) return null;
+            int l = BinaryPrimitives.ReadUInt16BigEndian(stsd.Span[40..]), h = BinaryPrimitives.ReadUInt16BigEndian(stsd.Span[42..]);
+            return l > 0 && h > 0 ? (l, h) : null;
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or IndexOutOfRangeException or OverflowException) { return null; }
+    }
+
     static Mp4? Lire(ReadOnlyMemory<byte> moov)
     {
         static double Echelle(ReadOnlySpan<byte> h) => E32(h[(h[0] == 1 ? 20 : 12)..]);
         double film = Dans(moov, "mvhd") is { } mvhd ? Echelle(mvhd.Span) : 1000;
-        ReadOnlyMemory<byte>? piste = null;
-        foreach (var (nom, corps) in Boites(moov))
-            if (nom == "trak" && piste == null && Dans(corps, "mdia", "hdlr") is { Length: >= 12 } h && h.Span[8..12].SequenceEqual("vide"u8)) piste = corps;
-        if (piste == null) return null;
+        if (Piste(moov) is not { } piste) return null;
         double echelle = Echelle(Dans(piste, "mdia", "mdhd")!.Value.Span);
         var table = Dans(piste, "mdia", "minf", "stbl");
         var info = new Mp4();

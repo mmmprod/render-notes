@@ -18,10 +18,13 @@ const vrai = (q, b) => { if (!b) throw new Error(q); console.log('OK  ' + q) }
     const p = await b.newPage({ viewport: { width: 1600, height: 860 } }), erreurs = []; p.setDefaultTimeout(8000)
     p.on('pageerror', e => erreurs.push(e.message))
     const photo = n => p.screenshot({ path: `${travail}/ecran_${n}.png` }), toast = () => p.locator('#toast').textContent(), noms = () => p.locator('#recents .carte b').allTextContents()
+    // l'app attend ce mot pour effacer l'image de lancement
+    await p.addInitScript(() => { window.dits = []; window.chrome = { webview: { postMessage: m => dits.push([m, $('accueil').hidden, $('recents').childElementCount]) } } })
     await p.goto(url.trim()); try {
     // premier lancement : aucun dossier donné
     await p.getByRole('button', { name: 'Choisir mon dossier' }).waitFor(); await photo('1_premier_lancement')
     vrai('au premier lancement, l\'app demande un dossier', (await noms()).length === 0)
+    await p.waitForFunction(() => dits.length); vrai('la page le dit une fois, quand son accueil est dessiné', await p.evaluate(() => dits.length === 1 && dits[0][0] === 'pret' && !dits[0][1] && dits[0][2] > 0))
     await p.locator('#ouvrir').click(); await p.locator('#toast:visible').waitFor(); vrai('charger sans dossier : elle dit quoi faire', (await toast()).startsWith('Ajoute d\'abord un dossier'))
     await p.getByRole('button', { name: 'Choisir mon dossier' }).click(); await p.locator('.carte').first().waitFor()
     vrai('le dossier choisi se montre', (await noms()).includes('dedans.mp4')); await photo('2_liste')
