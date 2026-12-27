@@ -26,11 +26,12 @@ static partial class Program
         Cocher(Video);
         app.Cliquer("$('choixOu')");
         string vu = "";
-        Appli.Attendre(() => (vu = Selection()) != "", 20, "l'Explorateur ne s'est pas ouvert, ou rien n'y est sélectionné");
+        try { Appli.Attendre(() => (vu = Selection()) != "", 20, ""); }
+        catch (TimeoutException) { Fait("rien de sélectionné ; fenêtre de l'Explorateur : " + Machine.ExplorateurOuvert() + " ; vues : " + fenetres + " ; l'app dit : " + app.Js("return $('toast').hidden?'rien':$('toast').textContent")); }
         Thread.Sleep(1200);
         Image("dossier_ouvert");
         Fait("« Ouvrir le dossier » : sélectionné dans l'Explorateur, " + vu);
-        Vrai(vu == Path.Combine(rendus, Video), "ce n'est pas la vidéo cochée");
+        bool bonne = vu == Path.Combine(rendus, Video);
 
         // renommée pendant que l'Explorateur la montre
         app.Devant();
@@ -70,6 +71,7 @@ static partial class Program
         app.Devant();
         File.Move(Path.Combine(rendus, Neuf.ToUpperInvariant() + ".mp4"), Path.Combine(rendus, Video)); // comme avant, pour les épreuves d'après
         app.Js("vus='';await lister()");
+        Vrai(bonne, "l'Explorateur n'a pas sélectionné la vidéo cochée");
     }
 
     static void Decider(string nom, string choix, int etoiles)
@@ -98,13 +100,27 @@ static partial class Program
         app.Js("$('nouveauNom').value=" + JsonSerializer.Serialize(nom));
     }
 
-    /// Ce qui est sélectionné dans la fenêtre de l'Explorateur ; vide s'il n'y en a pas.
+    static string fenetres = "";
+
+    /// Ce qui est sélectionné dans les fenêtres de l'Explorateur ; vide s'il n'y en a pas.
     static string Selection()
     {
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
         var l = new List<string>();
-        try { foreach (dynamic f in shell.Windows()) foreach (dynamic x in f.Document.SelectedItems()) l.Add((string)x.Path); }
-        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { } // la fenêtre s'ouvre encore
+        fenetres = "";
+        try
+        {
+            dynamic toutes = shell.Windows();
+            for (int i = 0; i < (int)toutes.Count; i++)
+            {
+                dynamic f = toutes.Item(i);
+                if (f == null) continue;
+                dynamic choix = f.Document.SelectedItems();
+                fenetres += (string)f.LocationURL + " (" + (int)choix.Count + ") ";
+                for (int k = 0; k < (int)choix.Count; k++) l.Add((string)choix.Item(k).Path);
+            }
+        }
+        catch (Exception e) { fenetres += e.GetType().Name + " " + e.Message; } // la fenêtre s'ouvre encore
         return string.Join(" | ", l);
     }
 }

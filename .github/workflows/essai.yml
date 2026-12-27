@@ -97,7 +97,7 @@ jobs:
           & $env:RUNNER_TEMP\epreuves\Epreuves.exe $env:FAMILLE $PWD $env:RUNNER_TEMP\temoin.exe preuves @liste
           exit $LASTEXITCODE
         env:
-          LISTE: ${{ inputs.epreuves || (github.ref_name == 'essai-sondes' && 'renommer repos') || '' }}
+          LISTE: ${{ inputs.epreuves || (github.ref_name == 'essai-sondes' && 'renommer') || '' }}
           DUREE: ${{ inputs.duree || (github.ref_name == 'essai-30' && '30') || '0' }}
 
       # La même app, réinstallée avec la seule permission Internet : l'envoi doit alors passer, sinon le refus vu plus haut ne prouve rien.
