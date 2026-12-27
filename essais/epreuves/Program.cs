@@ -190,7 +190,10 @@ static partial class Program
         app.Cliquer("$('langues').children[1]");
         Thread.Sleep(3000);
         app.Jusque("document.documentElement.lang==='fr'&&typeof vus==='string'&&vus", 20, "l'app n'est pas passée en français");
+        Vrai(app.Js("return $('reglages').open") == "true", "changer de langue a fermé les Réglages");
+        Image("reglages_en_francais");
         Fait("un clic dans les Réglages, en français : " + string.Join(", ", app.Textes("return ['question','versReglages','versMenage','ouvrir','finReglages'].map(i=>$(i).textContent.trim())")));
+        app.Cliquer("$('finReglages')");
     }
 
     static void Reglages(string? bouton)
