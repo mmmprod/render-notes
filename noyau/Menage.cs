@@ -264,11 +264,17 @@ public sealed partial class Noyau
         l = l.FindAll(p => Genres.De(p) != "" && disque.Voir(p) is { Dossier: false });
         if (l.Count == 0) throw new Refus(404, Tr("Rien à jeter : ces fichiers ne sont plus là.", "Nothing to discard: these files are gone."));
         if (!q.PourDeBon) TientDansLaCorbeille(l);
+        var cles = l.ToDictionary(p => p, p => Path.GetFileName(p) + disque.Voir(p)?.Taille);
         var erreur = "";
         foreach (var p in l) try { if (q.PourDeBon) disque.Effacer(p); else disque.Jeter(p); } catch (IOException x) { erreur = x.Message; } // un fichier tenu n'arrête pas les autres
-        var partis = l.Where(p => disque.Voir(p) == null).ToHashSet();
-        lock (verrou) foreach (var g in groupes.Values) g.RemoveAll(r => partis.Contains(r.Element.Chemin));
-        if (erreur == "" && partis.Count < l.Count) erreur = Tr("Windows a laissé en place les autres : ils sont peut-être ouverts dans un autre programme.", "Windows left the others in place: they may be open in another program.");
-        return Json(j => { j.Cle("gone").Entier(partis.Count); j.Cle("asked").Entier(l.Count); j.Cle("error").Texte(erreur); });
+        var enleves = l.Where(p => disque.Voir(p) == null).ToHashSet();
+        lock (verrou)
+        {
+            foreach (var g in groupes.Values) g.RemoveAll(r => enleves.Contains(r.Element.Chemin));
+            var jetees = enleves.Select(p => cles[p]).ToHashSet();
+            if (Oublier(r => jetees.Contains(Path.GetFileName(r.Fichier) + r.Taille))) GarderReglages();
+        }
+        if (erreur == "" && enleves.Count < l.Count) erreur = Tr("Windows a laissé en place les autres : ils sont peut-être ouverts dans un autre programme.", "Windows left the others in place: they may be open in another program.");
+        return Json(j => { j.Cle("gone").Entier(enleves.Count); j.Cle("asked").Entier(l.Count); j.Cle("error").Texte(erreur); });
     }
 }

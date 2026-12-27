@@ -55,7 +55,7 @@ Needs 64-bit Windows 10 (version 2004 or later) or Windows 11. To uninstall: Sta
 With the [GitHub command line](https://cli.github.com), this proves that the zip was built here, from this code:
 
 ```
-gh attestation verify RenderNotes-2.9.2.zip --repo mmmprod/render-notes
+gh attestation verify RenderNotes-2.9.3.zip --repo mmmprod/render-notes
 ```
 
 Found a security problem? See [SECURITY.md](SECURITY.md).

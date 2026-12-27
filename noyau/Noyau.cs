@@ -16,7 +16,7 @@ public sealed record Reponse(int Code, string Type, byte[] Corps, string? Plage 
 /// de Windows, `reglages` est le fichier où l'app garde ses réglages.
 public sealed partial class Noyau
 {
-    const string Version = "2.9.2";
+    const string Version = "2.9.3";
     const int Morceau = 2 << 20; // l'écran web lit chaque réponse d'un bloc : une vidéo part par morceaux
 
     static readonly byte[] page = Ressource("index.html");
@@ -29,9 +29,10 @@ public sealed partial class Noyau
     string? notes;
     List<string> lieux = [];
     (string Fichier, int Image) dernier = ("", 0); // le rendu ouvert et l'image affichée : l'app y revient au lancement
-    readonly SortedDictionary<string, bool> replies = new(StringComparer.Ordinal), vus = new(StringComparer.Ordinal);
+    readonly SortedDictionary<string, bool> replies = new(StringComparer.Ordinal), vus = new(StringComparer.Ordinal), partis = new(StringComparer.Ordinal); // partis : rendus notés que la personne a jetés ; leurs notes restent, la liste ne les montre plus
 
-    sealed record Element(string Nom, string Dossier, string Genre, long Taille, long Modifie)
+    /// `Notes` : seulement si le fichier n'est plus là ; le dossier où ses notes l'attendent.
+    sealed record Element(string Nom, string Dossier, string Genre, long Taille, long Modifie, string? Notes = null)
     {
         public string Chemin => Path.Combine(Dossier, Nom);
         public string Cle => Nom + Taille;
@@ -50,7 +51,7 @@ public sealed partial class Noyau
                 Francais = o.Texte("lang") == "fr";
                 lieux = o.Liste("places", v => v.GetString() ?? "") ?? [];
                 if (o.A("last", out var ici)) dernier = Place(ici); // absent des réglages de la 2.0
-                foreach (var (d, k) in new[] { (replies, "folded"), (vus, "seen") })
+                foreach (var (d, k) in new[] { (replies, "folded"), (vus, "seen"), (partis, "thrown") })
                     if (o.A(k, out var v)) foreach (var p in v.EnumerateObject()) d[p.Name] = p.Value.GetBoolean();
                 return 0;
             });
@@ -145,7 +146,7 @@ public sealed partial class Noyau
     Reponse Regler(Demande d)
     {
         var q = Lu.Lire(d.Corps, o => (Notes: o.Si("notes", v => v.GetString()), Lieux: o.Liste("places", v => v.GetString() ?? ""),
-            Plis: o.Si("folded", v => v.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetBoolean())), Dernier: o.Si("last", v => ((string, int)?)Place(v)), Langue: o.Texte("lang")));
+            Plis: o.Si("folded", v => v.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetBoolean())), Dernier: o.Si("last", v => ((string, int)?)Place(v)), Retire: o.Texte("hide"), Langue: o.Texte("lang")));
         var avis = "";
         lock (verrou)
         {
@@ -159,6 +160,7 @@ public sealed partial class Noyau
             dernier = q.Dernier ?? dernier;
             if (q.Langue is "fr" or "en") Francais = q.Langue == "fr";
             foreach (var (k, v) in q.Plis ?? []) replies[k] = v;
+            if (medias.GetValueOrDefault(q.Retire) is { } p && disque.Voir(p) == null) Oublier(r => r.Fichier == p);
             GarderReglages();
             if (q.Notes != null || q.Lieux != null) fenetres.Garder(notes == null ? lieux : [.. lieux, notes]);
         }
@@ -230,11 +232,19 @@ public sealed partial class Noyau
         if (disque.Voir(b) != null) disque.EffacerDossier(b);
     }
 
+    /// Ces rendus-là ne reviennent plus dans la liste, sauf si leur fichier revient. Leurs notes ne bougent pas.
+    bool Oublier(Predicate<Rendu> lesquels)
+    {
+        int avant = partis.Count;
+        foreach (var (_, r) in notes == null ? [] : Rendus(notes)) if (r.Traite && lesquels(r)) partis[Path.GetFileName(r.Fichier) + r.Taille] = true;
+        return partis.Count > avant;
+    }
+
     void GarderReglages()
     {
         var j = new Json(true);
         void Table(string nom, SortedDictionary<string, bool> t) { if (t.Count > 0) j.Cle(nom).Objet(() => { foreach (var (k, v) in t) j.Cle(k).Oui(v); }); }
-        j.Objet(() => { j.Cle("lang").Texte(Tr("fr", "en")); if (notes != null) j.Cle("notes").Texte(notes); if (lieux.Count > 0) j.Cle("places").Liste(lieux, p => j.Texte(p)); Table("folded", replies); Table("seen", vus);
+        j.Objet(() => { j.Cle("lang").Texte(Tr("fr", "en")); if (notes != null) j.Cle("notes").Texte(notes); if (lieux.Count > 0) j.Cle("places").Liste(lieux, p => j.Texte(p)); Table("folded", replies); Table("seen", vus); Table("thrown", partis);
             if (dernier.Fichier != "") j.Cle("last").Objet(() => { j.Cle("path").Texte(dernier.Fichier); j.Cle("frame").Entier(dernier.Image); }); });
         disque.Ecrire(reglages, j.Octets());
     }
@@ -313,6 +323,17 @@ public sealed partial class Noyau
                 if (disque.Voir(r.Fichier) is { Taille: > 0 } e) l.Add(new(nom, dossier, Genres.De(nom), e.Taille, Secondes(e.Modifie)));
             }
         l.AddRange(Parcourir(n, 7, 5, out coupe).Where(e => e.Genre != "" && !ranges.Contains(e.Cle)));
+        // Un rendu noté ne disparaît jamais de la liste, même rangé trop profond, effacé, ou sur un disque débranché.
+        var la = l.Select(e => e.Cle).ToHashSet();
+        foreach (var (dossier, r) in n == null ? [] : Rendus(n))
+        {
+            var nom = Path.GetFileName(r.Fichier);
+            lock (verrou) if (partis.ContainsKey(nom + r.Taille)) continue;
+            if (!r.Traite || Genres.De(nom) is not { Length: > 0 } genre || !la.Add(nom + r.Taille)) continue;
+            var chez = Path.GetDirectoryName(r.Fichier) ?? "";
+            if (disque.Voir(r.Fichier) is { Dossier: false } e && e.Taille == r.Taille) l.Add(new(nom, chez, genre, e.Taille, Secondes(e.Modifie)));
+            else l.Add(new(nom, chez, genre, r.Taille, DateTime.TryParseExact(r.Change, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var quand) ? Secondes(quand) : 0, dossier));
+        }
         return [.. l.OrderByDescending(e => e.Modifie)];
     }
 
@@ -336,16 +357,24 @@ public sealed partial class Noyau
         return Json(j =>
         {
             foreach (var genre in new[] { "video", "image" })
-                j.Cle(genre).Liste(tout.Where(e => e.Genre == genre).Take(Math.Max(24, int.TryParse(Arg(d, genre), out var n) ? n : 0)), e => j.Objet(() =>
+                // les plus récents, et tous ceux qui sont notés : ceux-là ne passent jamais derrière « Voir plus »
+                j.Cle(genre).Liste(tout.Where(e => e.Genre == genre).Where((e, i) => i < Math.Max(24, int.TryParse(Arg(d, genre), out var n) ? n : 0) || comptes.GetValueOrDefault(e.Cle)?.Traite == true), e => j.Objet(() =>
                 {
                     bool ouvert = comptes.TryGetValue(e.Cle, out var c), vu;
                     lock (verrou) vu = ouvert || vus.ContainsKey(e.Cle);
-                    j.Cle("id").Texte(Inscrire(e.Chemin)); j.Cle("name").Texte(e.Nom); j.Cle("dir").Texte(Court(e.Dossier)); j.Cle("kind").Texte(genre);
+                    var id = Inscrire(e.Chemin);
+                    j.Cle("id").Texte(id); j.Cle("name").Texte(e.Nom); j.Cle("dir").Texte(Court(e.Dossier)); j.Cle("kind").Texte(genre);
                     j.Cle("size").Entier(e.Taille); j.Cle("mod").Entier(e.Modifie); j.Cle("notes").Entier(c?.Notes?.Count ?? 0); j.Cle("seen").Oui(vu); j.Cle("done").Oui(c?.Traite == true);
                     if (c?.Moyenne is { } m) j.Cle("mean").Reel(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10); // même arrondi que dans NOTES.md
                     if (c?.Bilan is { Decision: not "" } g) j.Cle("decision").Texte(g.Decision);
+                    if (e.Notes is { } chez)
+                    {
+                        lock (verrou) dossiers[id] = chez;
+                        j.Cle("gone").Texte(disque.Lister(Path.Combine(chez, "images")).Find(f => NomImage.IsMatch(f.Nom)).Nom ?? ""); // une de ses images de note, à la place de la vignette
+                    }
                 }));
             j.Cle("total").Objet(() => { foreach (var g in tout.GroupBy(e => e.Genre)) j.Cle(g.Key).Entier(g.Count()); });
+            j.Cle("rated").Objet(() => { foreach (var g in tout.Where(e => comptes.GetValueOrDefault(e.Cle)?.Traite == true).GroupBy(e => e.Genre)) j.Cle(g.Key).Entier(g.Count()); });
             j.Cle("cut").Oui(coupe);
         });
     }
@@ -399,7 +428,7 @@ public sealed partial class Noyau
         }
         else if (q.Id != "") lock (verrou) fichier = medias.GetValueOrDefault(q.Id, "");
         if (Genres.De(fichier) == "") throw new Refus(415, Tr("Ce type de fichier ne s'annote pas ici. Vidéos : mp4, mov, m4v, webm, mkv. Images : png, jpg, webp.", "This type of file cannot be annotated here. Videos: mp4, mov, m4v, webm, mkv. Images: png, jpg, webp."));
-        long taille = disque.Voir(fichier) is { Dossier: false } vu ? vu.Taille : choisi?.Taille ?? throw new Refus(410, Tr("Fichier introuvable : ", "File not found: ") + fichier);
+        long taille = disque.Voir(fichier) is { Dossier: false } vu ? vu.Taille : choisi?.Taille ?? throw new Refus(410, Absent(fichier));
 
         string dossier, id, avis = "";
         Rendu r;
@@ -432,6 +461,17 @@ public sealed partial class Noyau
             j.Cle("info"); if (info == null) j.Nul(); else j.Objet(() => { j.Cle("codec").Texte(info.Codec); j.Cle("pts").Liste(info.Instants, x => j.Reel(x)); j.Cle("end").Reel(info.Fin); });
             j.Cle("folder").Texte(dossier); j.Cle("text").Texte(r.Texte(dossier, Presentes(dossier))); j.Cle("warn").Texte(avis); j.Cle("loaded").Oui(copie);
         });
+    }
+
+    /// La vidéo d'un rendu noté n'est plus là : ses notes, si, et la personne doit le savoir.
+    string Absent(string fichier)
+    {
+        lock (verrou)
+            foreach (var (dossier, r) in notes == null ? [] : Rendus(notes))
+                if (r.Fichier == fichier && r.Traite)
+                    return Tr("La vidéo ou l'image n'est plus à sa place : ", "The video or picture is no longer there: ") + fichier + Tr(". Tes notes sont gardées dans ", ". Your notes are kept in ") + dossier
+                        + Tr(". Remets le fichier, sous le même nom, dans un dossier que l'app regarde : elles reviendront avec lui.", ". Put the file back, under the same name, in a folder the app looks in: they will come back with it.");
+        return Tr("Fichier introuvable : ", "File not found: ") + fichier;
     }
 
     /// Où sont les octets de chaque image : l'écran les décode d'avance, pour défiler sans attendre.

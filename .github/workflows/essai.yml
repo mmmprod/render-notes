@@ -65,6 +65,20 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           msbuild app\AnnoterRendus.csproj /p:Configuration=Release /p:Platform=x64 /p:Essai=true /p:GenerateAppxPackageOnBuild=true /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxPackageDir=$env:GITHUB_WORKSPACE\paquet\ /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=$env:EMPREINTE "/flp:Verbosity=normal;LogFile=$env:GITHUB_WORKSPACE\preuves\construction.log" /v:minimal /nologo
 
+      # La version publiée, installée d'abord : l'épreuve « miseajour » met la nouvelle par-dessus.
+      - name: Construire la version d'avant
+        if: ${{ github.ref_name == 'essai-sondes' }}
+        run: |
+          git fetch --quiet --depth 1 origin tag $env:AVANT
+          git worktree add --quiet ..\avant $env:AVANT
+          Set-Location ..\avant
+          msbuild app\AnnoterRendus.csproj /t:Restore /p:Configuration=Release /p:Platform=x64 /p:Essai=true /v:minimal /nologo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          msbuild app\AnnoterRendus.csproj /p:Configuration=Release /p:Platform=x64 /p:Essai=true /p:GenerateAppxPackageOnBuild=true /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxPackageDir=$env:GITHUB_WORKSPACE\paquet_avant\ /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=$env:EMPREINTE "/flp:Verbosity=normal;LogFile=$env:GITHUB_WORKSPACE\preuves\construction_avant.log" /v:minimal /nologo
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        env:
+          AVANT: v2.9.2
+
       - name: Construire les épreuves
         run: dotnet build essais\epreuves -c Release -v minimal --nologo -o $env:RUNNER_TEMP\epreuves
 
@@ -80,6 +94,8 @@ jobs:
         run: |
           Get-ChildItem paquet -Recurse -File | ForEach-Object { '{0,12:N0}  {1}' -f $_.Length, $_.FullName.Substring($PWD.Path.Length) }
           $m = Get-ChildItem paquet -Recurse -Include *.msix, *.appx | Where-Object FullName -notmatch 'Dependencies' | Select-Object -First 1
+          "NOUVEAU=$($m.FullName)" >> $env:GITHUB_ENV
+          if (Test-Path paquet_avant) { $m = Get-ChildItem paquet_avant -Recurse -Include *.msix, *.appx | Where-Object FullName -notmatch 'Dependencies' | Select-Object -First 1 }
           $d = Get-ChildItem paquet -Recurse -Include *.msix, *.appx | Where-Object FullName -match 'Dependencies\\x64'
           Add-AppxPackage -Path $m.FullName -DependencyPath $d.FullName
           "PAQUET=$($m.FullName)" >> $env:GITHUB_ENV
@@ -97,7 +113,7 @@ jobs:
           & $env:RUNNER_TEMP\epreuves\Epreuves.exe $env:FAMILLE $PWD $env:RUNNER_TEMP\temoin.exe preuves @liste
           exit $LASTEXITCODE
         env:
-          LISTE: ${{ inputs.epreuves || (github.ref_name == 'essai-sondes' && 'renommer repos') || '' }}
+          LISTE: ${{ inputs.epreuves || (github.ref_name == 'essai-sondes' && 'miseajour renommer') || '' }}
           DUREE: ${{ inputs.duree || (github.ref_name == 'essai-30' && '30') || '0' }}
 
       # La même app, réinstallée avec la seule permission Internet : l'envoi doit alors passer, sinon le refus vu plus haut ne prouve rien.

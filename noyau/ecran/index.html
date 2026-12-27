@@ -87,6 +87,7 @@ h1,h2{font-family:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;font-weight:
 .carte:is(.garde,.refuse,.refait) .vue{box-shadow:0 0 0 5px var(--c),0 0 16px 4px color-mix(in srgb,var(--c) 45%,transparent)}
 .garde{--c:var(--garde);--e:#06230f}.refuse{--c:var(--refuse);--e:#fff}.refait{--c:var(--refait);--e:#2b1500}
 .vue{position:relative}
+.carte.parti .vue>img{opacity:.45}
 .avis{position:absolute;left:7px;bottom:7px;padding:2px 10px 3px;border-radius:7px;background:#0b0b0be0;color:#fff;font-size:15px;font-weight:700;line-height:21px;text-shadow:none;box-shadow:0 1px 4px #000a}
 .avis i{font-style:normal;color:var(--gras)}
 :is(.garde,.refuse,.refait) .avis{background:var(--c);color:var(--e)}
@@ -395,6 +396,8 @@ async function accueil(){
 }
 let haut=0, combien={video:24,image:24}, plis=null
 const CHOIX={garde:()=>tr('Gardé','Kept'),refuse:()=>tr('Pas gardé','Not kept'),refait:()=>tr('À refaire','Redo')} // la note et le choix, sur la vignette
+// Au-delà des vingt-quatre premières, une vidéo ne se charge que quand on arrive dessus : des centaines de rendus notés ne pèsent rien.
+const tardives=new IntersectionObserver(l=>{ for(const {target:m,isIntersecting} of l) if(isIntersecting){ tardives.unobserve(m); m.src=m.dataset.src } },{root:$('accueil'),rootMargin:'300px'})
 // La liste se relit quand on revient sur la fenêtre : une vidéo téléchargée entre-temps y apparaît.
 let vus='', liste=null, encore=false
 // Demandée pendant qu'elle se lit déjà, elle se relit après : un dossier ajouté à ce moment-là se montre quand même.
@@ -406,23 +409,24 @@ async function relire(){
   for(const [k,titre] of [['video',tr('Dernières vidéos','Latest videos')],['image',tr('Dernières images','Latest images')]]){
     if(!r[k].length) continue
     const h=document.createElement('h2'), t=document.createElement('button'), g=document.createElement('div'), voir=document.createElement('button'); g.className='grille'
-    t.className='pli'; t.textContent=titre; const nb=document.createElement('small'); nb.textContent=r.total[k].toLocaleString(PAYS); t.append(nb); h.append(t)
+    t.className='pli'; t.textContent=titre; const nb=document.createElement('small'); nb.textContent=r.total[k].toLocaleString(PAYS)+(r.rated[k]?tr(', dont '+r.rated[k]+(r.rated[k]>1?' notées':' notée'),', '+r.rated[k]+' rated'):''); t.append(nb); h.append(t)
     voir.className='plus'; voir.textContent=tr('Voir plus','Show more'); voir.onclick=()=>{ combien[k]+=48; lister() }
     const pli=()=>{ t.setAttribute('aria-expanded',!plis[k]); g.hidden=!!plis[k]; voir.hidden=!!plis[k]||r.total[k]<=r[k].length }; pli()
     t.onclick=()=>{ plis[k]=!plis[k]; pli(); api('/api/settings',{folded:{[k]:plis[k]}}).catch(e=>toast(e.message)) }
     for(const it of r[k]){
-      const b=document.createElement('button'), c=document.createElement('div'); c.className='case'; c.dataset.id=it.id; b.className='carte'+(it.seen?' vu':'')+(it.done?' fait':'')+(it.decision?' '+it.decision:''); b.title=it.dir+'\\'+it.name
+      const parti=it.gone!==undefined, b=document.createElement('button'), c=document.createElement('div'); c.className='case'; c.dataset.id=it.id; b.className='carte'+(parti?' parti':'')+(it.seen?' vu':'')+(it.done?' fait':'')+(it.decision?' '+it.decision:''); b.title=it.dir+'\\'+it.name
       const v=document.createElement('span'); v.className='vue'
-      const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
-      if(deja); else if(k==='video'){m.preload='metadata';m.muted=true;m.src='/media/'+it.id+'#t=1'}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
+      const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'&&!parti?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
+      if(deja); else if(parti){ m.alt=''; if(it.gone) m.src='/image/'+it.id+'/'+it.gone } else if(k==='video'){m.preload='metadata';m.muted=true;const src='/media/'+it.id+'#t=1'; if(g.childElementCount<24) m.src=src; else{ m.dataset.src=src; tardives.observe(m) }}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
       v.append(m)
       if(it.decision||it.mean){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(it.mean){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,it.mean.toLocaleString(PAYS)) } v.append(a) }
       const n=document.createElement('b'); n.textContent=it.name
       const s=document.createElement('small'); s.textContent=new Date(it.mod*1000).toLocaleString(PAYS,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', '+it.dir
       b.append(v,n,s)
       if(it.seen) s.textContent=(it.done?tr('Traité, ','Done, '):tr('Déjà vu, ','Seen, '))+s.textContent
+      if(parti) s.textContent=(k==='video'?tr('Vidéo introuvable, notes gardées. ','Video not found, notes kept. '):tr('Image introuvable, notes gardées. ','Picture not found, notes kept. '))+s.textContent
       if(it.notes){const q=document.createElement('small');q.className='nb';q.textContent=it.notes+(it.notes>1?' notes':' note');b.append(q)}
-      b.onclick=e=>{ if(coches.size||e.ctrlKey||e.shiftKey) return cocher(it.id,e.shiftKey); haut=$('accueil').scrollTop; ouvrir({id:it.id}) }; b.oncontextmenu=e=>{ e.preventDefault(); menuDe(it,b,e) }; c.append(b,coche(it),poubelle(it,c)); if(posees.has(it.id)) c.append(posees.get(it.id)); g.append(c)
+      b.onclick=e=>{ if(!parti&&(coches.size||e.ctrlKey||e.shiftKey)) return cocher(it.id,e.shiftKey); haut=$('accueil').scrollTop; ouvrir({id:it.id}) }; b.oncontextmenu=e=>{ e.preventDefault(); if(!parti) menuDe(it,b,e) }; c.append(b); c.append(...parti?[retirer(it)]:[coche(it),poubelle(it,c)]); if(posees.has(it.id)) c.append(posees.get(it.id)); g.append(c)
     }
     zone.append(h,g,voir)
   }
@@ -506,6 +510,10 @@ function poubelle(it,c){ const b=document.createElement('button'); b.className='
       oui.onclick=async()=>{ non.disabled=oui.disabled=true
         try{ const q=await api('/api/throw',{ids:u.files.map(f=>f.id)}); if(q.error) throw new Error(q.error); toast(tr('À la Corbeille : ','In the Recycle Bin: ')+it.name); v.remove(); vus=''; lister() }catch(e){ v.remove(); toast(e.message,9000) } }
     }catch(e){ if(v.isConnected){ v.remove(); toast(e.message,9000) } } }
+  return b }
+// Un rendu noté dont le fichier n'est plus là : le sortir de la liste, sans toucher à ses notes.
+function retirer(it){ const b=document.createElement('button'); b.className='jeter'; b.textContent=tr('Retirer','Remove'); b.title=tr('Le sortir de la liste. Ses notes restent sur ton disque.','Take it off the list. Its notes stay on your disk.')
+  b.onclick=async()=>{ try{ await api('/api/settings',{hide:it.id}); vus=''; lister(); toast(tr('Retiré de la liste. Ses notes restent sur ton disque.','Off the list. Its notes stay on your disk.')) }catch(e){ toast(e.message,9000) } }
   return b }
 const finJeter=()=>{ for(const v of document.querySelectorAll('.voile')) v.remove() }
 addEventListener('keydown',e=>{ if(e.key!=='Escape'||document.querySelector('dialog[open]')||!$('menu').hidden) return; finJeter(); if(coches.size&&!(reponses&&reponses.etat==='part')) $('choixNon').click() },true)
