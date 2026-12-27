@@ -17,6 +17,13 @@ static class Images
     }
 
     public static void Capturer(string fichier) { using var b = Ecran(); b.Save(fichier, ImageFormat.Png); }
+    /// L'écran, en petit, écrit dans le journal : c'est le seul endroit d'où il se relit partout.
+    public static void AuJournal()
+    {
+        using var b = Ecran(); using var p = new Bitmap(b, b.Width * 720 / b.Height, 720); using var m = new MemoryStream();
+        p.Save(m, ImageFormat.Jpeg);
+        foreach (var x in Convert.ToBase64String(m.ToArray()).Chunk(4000)) Console.WriteLine("ECHEC64 " + new string(x));
+    }
     /// Le milieu du bouton violet de la moitié gauche de l'écran, ou null.
     public static (int x, int y)? Bouton()
     {

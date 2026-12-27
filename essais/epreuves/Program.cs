@@ -67,7 +67,7 @@ static partial class Program
                 tenue = false; rates++;
                 Fait("ÉCHEC : " + e.Message);
                 Console.WriteLine(e);
-                try { Image(cle + "_echec"); app.Relancer(); } catch (Exception x) { Console.WriteLine("Après l'échec : " + x.Message); }
+                try { Image(cle + "_echec"); Images.AuJournal(); app.Relancer(); } catch (Exception x) { Console.WriteLine("Après l'échec : " + x.Message); }
             }
             Console.WriteLine("  l'app, de l'intérieur : " + app.Vie("fond"));
             Console.WriteLine((tenue ? "TENUE   " : "RATÉE   ") + nom);
