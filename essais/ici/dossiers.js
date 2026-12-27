@@ -15,7 +15,7 @@ let rates = 0; const vrai = (q, b) => { if (!b) rates++; console.log((b ? 'OK  '
   for (let i = 0; i < 100 && !dit.includes('\n'); i++) await pause(50)
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), erreurs = []; let p
   try {
-    p = await b.newPage({ viewport: { width: 1600, height: 860 } }); p.setDefaultTimeout(8000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(dit.split('\n')[0])
+    p = await b.newPage({ viewport: { width: 1600, height: 860 } }); p.setDefaultTimeout(8000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(dit.split('\n')[0]); await p.evaluate(() => api('/api/settings', { same: false })) /* ses vidéos sont des copies d'une même : meme.js s'occupe de la reprise */
     const noms = async () => (await p.locator('#recents .carte:visible b').allInnerTexts()).sort().join(' | ')
     const montre = async (quoi, attendu) => { await p.waitForFunction(() => !liste); for (let i = 0; i < 30 && await noms() !== attendu; i++) await pause(100); vrai(quoi + ' : ' + await noms(), await noms() === attendu) }
     const ligne = d => p.locator('#ouChercher .chemin', { has: p.getByText(d, { exact: true }) }), bouton = (d, t) => ligne(d).getByRole('button', { name: t, exact: true })

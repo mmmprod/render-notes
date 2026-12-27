@@ -16,7 +16,7 @@ public sealed record Reponse(int Code, string Type, byte[] Corps, string? Plage 
 /// de Windows, `reglages` est le fichier où l'app garde ses réglages.
 public sealed partial class Noyau
 {
-    const string Version = "2.9.4";
+    const string Version = "2.9.5";
     const int Morceau = 2 << 20; // l'écran web lit chaque réponse d'un bloc : une vidéo part par morceaux
 
     static readonly byte[] page = Ressource("index.html");
@@ -49,9 +49,10 @@ public sealed partial class Noyau
             {
                 notes = o.Si("notes", v => v.GetString());
                 Francais = o.Texte("lang") == "fr";
+                memes = !o.A("same", out var m) || m.GetBoolean();
                 lieux = o.Liste("places", v => v.GetString() ?? "") ?? [];
                 if (o.A("last", out var ici)) dernier = Place(ici); // absent des réglages de la 2.0
-                foreach (var (d, k) in new[] { (replies, "folded"), (vus, "seen"), (partis, "thrown") })
+                foreach (var (d, k) in new[] { (replies, "folded"), (vus, "seen"), (partis, "thrown"), (apart, "apart") })
                     if (o.A(k, out var v)) foreach (var p in v.EnumerateObject()) d[p.Name] = p.Value.GetBoolean();
                 return 0;
             });
@@ -100,6 +101,9 @@ public sealed partial class Noyau
                 ("POST", "/api/rename") => Renommer(d),
                 ("POST", "/api/copy") => Copier(d),
                 ("POST", "/api/paste") => Coller(d),
+                ("POST", "/api/same") => Memes(),
+                ("POST", "/api/look") => GarderEmpreinte(d),
+                ("POST", "/api/decide") => Trancher(d),
                 ("GET", _) when morceaux is ["", "media", var id] => Media(d, id),
                 ("GET", _) when morceaux is ["", "vignette", var id] => Vignette(id),
                 ("GET", _) when morceaux is ["", "image", var id, var nom] => ImageDeNote(id, nom),
@@ -143,6 +147,7 @@ public sealed partial class Noyau
         {
             j.Cle("notes").Texte(notes ?? Tr("Pas encore choisi", "Not chosen yet")); j.Cle("places").Liste(lieux, p => j.Texte(p)); j.Cle("chosen").Oui(false);
             j.Cle("folded").Objet(() => { foreach (var (k, v) in replies) j.Cle(k).Oui(v); }); j.Cle("warn").Texte(avis);
+            if (!memes) j.Cle("same").Oui(false);
             if (dernier.Fichier != "" && disque.Voir(dernier.Fichier) is { Dossier: false }) j.Cle("last").Objet(() => { j.Cle("path").Texte(dernier.Fichier); j.Cle("frame").Entier(dernier.Image); });
         });
     }
@@ -150,7 +155,7 @@ public sealed partial class Noyau
     Reponse Regler(Demande d)
     {
         var q = Lu.Lire(d.Corps, o => (Notes: o.Si("notes", v => v.GetString()), Lieux: o.Liste("places", v => v.GetString() ?? ""),
-            Plis: o.Si("folded", v => v.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetBoolean())), Dernier: o.Si("last", v => ((string, int)?)Place(v)), Retire: o.Texte("hide"), Langue: o.Texte("lang")));
+            Plis: o.Si("folded", v => v.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetBoolean())), Dernier: o.Si("last", v => ((string, int)?)Place(v)), Retire: o.Texte("hide"), Langue: o.Texte("lang"), Memes: o.Si("same", v => (bool?)v.GetBoolean())));
         var avis = "";
         lock (verrou)
         {
@@ -165,6 +170,7 @@ public sealed partial class Noyau
                 if (l.Count > 0) notes ??= DansCeDossier(l[0]);
             }
             dernier = q.Dernier ?? dernier;
+            memes = q.Memes ?? memes;
             if (q.Langue is "fr" or "en") Francais = q.Langue == "fr";
             foreach (var (k, v) in q.Plis ?? []) replies[k] = v;
             if (medias.GetValueOrDefault(q.Retire) is { } p && disque.Voir(p) == null) Oublier(r => r.Fichier == p);
@@ -251,7 +257,7 @@ public sealed partial class Noyau
     {
         var j = new Json(true);
         void Table(string nom, SortedDictionary<string, bool> t) { if (t.Count > 0) j.Cle(nom).Objet(() => { foreach (var (k, v) in t) j.Cle(k).Oui(v); }); }
-        j.Objet(() => { j.Cle("lang").Texte(Tr("fr", "en")); if (notes != null) j.Cle("notes").Texte(notes); if (lieux.Count > 0) j.Cle("places").Liste(lieux, p => j.Texte(p)); Table("folded", replies); Table("seen", vus); Table("thrown", partis);
+        j.Objet(() => { j.Cle("lang").Texte(Tr("fr", "en")); if (notes != null) j.Cle("notes").Texte(notes); if (lieux.Count > 0) j.Cle("places").Liste(lieux, p => j.Texte(p)); Table("folded", replies); Table("seen", vus); Table("thrown", partis); Table("apart", apart); if (!memes) j.Cle("same").Oui(false);
             if (dernier.Fichier != "") j.Cle("last").Objet(() => { j.Cle("path").Texte(dernier.Fichier); j.Cle("frame").Entier(dernier.Image); }); });
         disque.Ecrire(reglages, j.Octets());
     }
@@ -383,8 +389,10 @@ public sealed partial class Noyau
                     if (c?.Moyenne is { } m) j.Cle("mean").Reel(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10); // même arrondi que dans NOTES.md
                     if (filtre && c?.Etoiles.ToList() is { Count: > 0 } etoiles) j.Cle("stars").Objet(() => { foreach (var (k, n) in etoiles) j.Cle(k).Entier(n); });
                     if (c?.Bilan is { Decision: not "" } g) j.Cle("decision").Texte(g.Decision);
+                    if (c?.Bilan is { Vide: false, De: not "" } p) j.Cle("from").Texte(p.De);
+                    lock (verrou) if (memes && douteux.TryGetValue(e.Cle, out var autre) && c?.Bilan is not { Vide: false }) j.Cle("maybe").Texte(autre.Nom);
                     if (pretes.GetValueOrDefault(CleVignette(e)) is { } image) { lock (verrou) vignettes[id] = image; j.Cle("thumb").Texte(image[(image.IndexOf('_') + 1)..^4]); }
-                    else if (mesure && e is { Genre: "video", Notes: null } && Dimensions(e) is var (large, haut)) j.Cle("dim").Texte($"{large}x{haut}");
+                    else if (mesure && e is { Genre: "video", Notes: null } && Dimensions(e) is var (large, haut, _)) j.Cle("dim").Texte($"{large}x{haut}");
                     if (e.Notes is { } chez)
                     {
                         lock (verrou) dossiers[id] = chez;
@@ -397,13 +405,13 @@ public sealed partial class Noyau
         });
     }
 
-    readonly Dictionary<string, (int, int)?> dimensions = []; // lues une fois par fichier
+    readonly Dictionary<string, (int, int, double)?> dimensions = []; // lues une fois par fichier
 
-    (int L, int H)? Dimensions(Element e)
+    (int L, int H, double Duree)? Dimensions(Element e)
     {
         var cle = CleVignette(e);
         lock (verrou) if (dimensions.TryGetValue(cle, out var su)) return su;
-        (int, int)? lu = null;
+        (int, int, double)? lu = null;
         try { using var s = disque.Ouvrir(e.Chemin); lu = Mp4.Dimensions(s); } catch (IOException) { return null; } // occupée ailleurs : une autre fois
         lock (verrou) return dimensions[cle] = lu;
     }
@@ -609,6 +617,8 @@ public sealed partial class Noyau
             var dossier = DossierOuvert(d);
             r.Fichier = medias[Arg(d, "id")];
             r.Change = Maintenant;
+            // une note reprise que la personne vide elle-même ne revient pas toute seule
+            if (r.Bilan is not { Vide: false } && medias[Arg(d, "id")] is var f && DossierDe(f, r.Taille).Rendu.Bilan is { Vide: false, De: not "" }) { apart[Path.GetFileName(f) + r.Taille] = true; GarderReglages(); }
             return Dit(Noter(dossier, r));
         }
     }

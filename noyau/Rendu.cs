@@ -37,9 +37,11 @@ sealed class Bilan // le rendu entier
     public int? Sur10; // versions 1.1 et 1.2
     public string Style = "", Raison = "", Decision = ""; // décision : garde, refuse, refait, ou rien
     public string De = ""; // la note vient d'un autre rendu, celui-ci ; rien dès que la personne la retouche
+    public bool Suit; // reprise toute seule d'une même prise : elle suit ce que devient l'autre
 
     public bool Vide => !(Etoiles?.Count > 0) && Sur10 == null && Style == "" && Raison.Trim() == "" && Decision == "";
     public Bilan Copie(string de) => new() { Etoiles = Etoiles == null ? null : new(Etoiles, StringComparer.Ordinal), Sur10 = Sur10, Style = Style, Raison = Raison, Decision = Decision, De = de };
+    public bool Pareil(Bilan b) => Sur10 == b.Sur10 && Style == b.Style && Raison == b.Raison && Decision == b.Decision && De == b.De && Suit == b.Suit && (Etoiles ?? []).SequenceEqual(b.Etoiles ?? []);
 }
 
 /// Les notes d'un rendu : notes.json, et le texte NOTES.md que lit Claude. En français, les deux sont ceux de la 1.5, à l'octet près. notes.json est le même dans les deux langues.
@@ -79,7 +81,7 @@ sealed class Rendu
         {
             Etoiles = g.Si("stars", e => new SortedDictionary<string, int>(e.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32()), StringComparer.Ordinal)),
             Sur10 = g.Si("score", v => (int?)v.GetInt32()), Style = g.Texte("style"), Raison = g.Texte("why"),
-            Decision = g.Texte("decision") is "garde" or "refuse" or "refait" ? g.Texte("decision") : "", De = g.Texte("from")
+            Decision = g.Texte("decision") is "garde" or "refuse" or "refait" ? g.Texte("decision") : "", De = g.Texte("from"), Suit = g.Texte("from") != "" && g.Si("follows", v => v.GetBoolean())
         })
     });
 
@@ -125,6 +127,7 @@ sealed class Rendu
                 if (g.Sur10 is { } n) j.Cle("score").Entier(n);
                 j.Cle("style").Texte(g.Style); j.Cle("why").Texte(g.Raison);
                 if (g.De != "") j.Cle("from").Texte(g.De);
+                if (g.Suit) j.Cle("follows").Oui(true);
             });
             j.Cle("updated").Texte(Change);
         }).Octets();

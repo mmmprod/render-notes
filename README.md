@@ -25,7 +25,7 @@ Free, open source, no account. Nothing leaves your PC.
 
 **Your taste, in stars.** Is it what you asked for? Lighting, visual quality, environment, props and set accuracy, directing, acting, actor likeness, consistency and logic, physics. Rate what matters, skip the rest, get an overall mark. Over time, your notes say what you like.
 
-**Keep, don't keep, redo.** One click per take. Back in the list, kept takes are outlined in green, rejected ones in red, the ones to redo in orange, each with its overall mark and its resolution. Right-click a take to copy its rating, right-click another to paste it. At the top of the list, tick what you want to see: kept, rejected, to redo, to decide, 480p, 720p, 1080p, 4K. *Best rated* ranks your takes by the criterion you choose, best first. Your assistant reads the same decision.
+**Keep, don't keep, redo.** One click per take. Back in the list, kept takes are outlined in green, rejected ones in red, the ones to redo in orange, each with its overall mark and its resolution. Right-click a take to copy its rating, right-click another to paste it. The same take in 480p, 1080p and 4K? Rate one: the app compares the pictures, not the file names, and carries the rating over to the others. When it isn't sure, it asks. At the top of the list, tick what you want to see: kept, rejected, to redo, to decide, 480p, 720p, 1080p, 4K. *Best rated* ranks your takes by the criterion you choose, best first. Your assistant reads the same decision.
 
 **A tidy pile of takes.** Tick a take to open its folder in File Explorer or give it a name that means something: its notes, stars and decision follow, and the old name stays written in the notes. Tick the bad ones and discard them together: they go to the Recycle Bin, and the app warns you if one of your documents still uses them.
 
@@ -55,7 +55,7 @@ Needs 64-bit Windows 10 (version 2004 or later) or Windows 11. To uninstall: Sta
 With the [GitHub command line](https://cli.github.com), this proves that the zip was built here, from this code:
 
 ```
-gh attestation verify RenderNotes-2.9.4.zip --repo mmmprod/render-notes
+gh attestation verify RenderNotes-2.9.5.zip --repo mmmprod/render-notes
 ```
 
 Found a security problem? See [SECURITY.md](SECURITY.md).

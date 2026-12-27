@@ -23,6 +23,7 @@ static partial class Program
         GrandMenage();
         CorbeilleTropPetite();
         NotesAilleurs();
+        MemePlan();
     }
 
     static void Vider(string d)
@@ -208,6 +209,26 @@ static partial class Program
         Changer(rendus, null);
         Pareil(avant, Contenu(notes));
         Fait("revenues à leur place, les mêmes");
+    }
+
+    /// La même prise en 480p et en 1080p : la note donnée à l'une se retrouve sur l'autre, vue par le vrai lecteur de Windows ; une autre sortie du même texte n'a rien.
+    static void MemePlan()
+    {
+        string[] prises = ["prise 480", "prise 1080", "autre sortie"];
+        foreach (var n in prises) File.Copy(Path.Combine(depot, "essais", "meme", n + ".mp4"), Path.Combine(rendus, n + ".mp4"), true);
+        Liste("avec la même prise en deux définitions", Dehors);
+        app.Js("const id=(await api('/api/recents?video=99')).video.find(x=>x.name==='prise 480.mp4').id,r=await api('/api/open',{id});r.doc.grade={style:'',why:'',decision:'garde',stars:{lumiere:4}};await api('/api/save?id='+r.id,r.doc);vus='';await lister()");
+        app.Jusque(Carte("prise 1080.mp4") + "?.querySelector('.de')", 60, "la 1080p n'a pas repris la note de la 480p");
+        app.Jusque("!jumelle", 60, "la comparaison ne finit pas");
+        Image("meme_plan");
+        var vues = app.Textes("return " + System.Text.Json.JsonSerializer.Serialize(prises) + ".map(n=>[...document.querySelectorAll('.case')].find(c=>c.querySelector('b').textContent===n+'.mp4').innerText.replace(/\\s+/g,' '))");
+        Fait("même plan : " + string.Join(" | ", vues));
+        Fait("l'image donnée par le lecteur : " + app.Js("const v=document.createElement('video');v.muted=true;v.src='/media/'+(await api('/api/recents?video=99')).video.find(x=>x.name==='prise 480.mp4').id;await new Promise(f=>v.onloadeddata=f);const i=new VideoFrame(v),d=i.format+', norme '+i.colorSpace.matrix;i.close();vider(v);return d"));
+        Vrai(vues[1].Contains("★ 4") && vues[1].Contains("prise 480.mp4"), "la note reprise ne se voit pas");
+        Vrai(!vues[2].Contains("★") && !vues[2].Contains("prise 480"), "une autre sortie a reçu la note, ou la question");
+        Vrai(!Directory.Exists(Path.Combine(notes, "autre sortie")), "une autre sortie a des notes");
+        foreach (var n in prises) { File.Delete(Path.Combine(rendus, n + ".mp4")); if (Directory.Exists(Path.Combine(notes, n))) Directory.Delete(Path.Combine(notes, n), true); }
+        Liste("sans elles", Dehors);
     }
 
     static void Changer(string vers, string? image)

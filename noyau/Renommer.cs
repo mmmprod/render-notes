@@ -93,6 +93,7 @@ public sealed partial class Noyau
             foreach (var id in dossiers.Where(x => x.Value == de).Select(x => x.Key).ToList()) dossiers[id] = vers;
             if (places.TryGetValue(dernier.Fichier, out var suite)) dernier.Fichier = suite;
             vus[nom + vu.Taille] = true;
+            if (apart.ContainsKey(avant + vu.Taille)) apart[nom + vu.Taille] = true;
             try { GarderReglages(); } catch (IOException) { } // rien de perdu : ses notes la disent déjà vue
             return Json(j => j.Cle("id").Texte(Inscrire(nouveau)));
         }

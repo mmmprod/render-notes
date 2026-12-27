@@ -77,7 +77,7 @@ jobs:
           msbuild app\AnnoterRendus.csproj /p:Configuration=Release /p:Platform=x64 /p:Essai=true /p:GenerateAppxPackageOnBuild=true /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxPackageDir=$env:GITHUB_WORKSPACE\paquet_avant\ /p:AppxPackageSigningEnabled=true /p:PackageCertificateThumbprint=$env:EMPREINTE "/flp:Verbosity=normal;LogFile=$env:GITHUB_WORKSPACE\preuves\construction_avant.log" /v:minimal /nologo
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
         env:
-          AVANT: v2.9.3
+          AVANT: v2.9.4
 
       - name: Construire les épreuves
         run: dotnet build essais\epreuves -c Release -v minimal --nologo -o $env:RUNNER_TEMP\epreuves

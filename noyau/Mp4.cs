@@ -78,14 +78,16 @@ sealed class Mp4
         return null;
     }
 
-    /// Largeur et hauteur seules, sans dérouler les images ; rien si elles ne se lisent pas.
-    public static (int L, int H)? Dimensions(Stream s)
+    /// Largeur, hauteur et durée en secondes, sans dérouler les images ; rien si elles ne se lisent pas.
+    public static (int L, int H, double Duree)? Dimensions(Stream s)
     {
         try
         {
-            if (Index(s) is not { } moov || Dans(Piste(moov), "mdia", "minf", "stbl", "stsd") is not { Length: >= 44 } stsd) return null;
+            if (Index(s) is not { } moov || Piste(moov) is not { } piste || Dans(piste, "mdia", "minf", "stbl", "stsd") is not { Length: >= 44 } stsd || Dans(piste, "mdia", "mdhd") is not { Length: >= 20 } mdhd) return null;
+            var t = mdhd.Span;
+            double duree = t[0] == 1 ? (double)E64(t[24..]) / E32(t[20..]) : (double)E32(t[16..]) / E32(t[12..]);
             int l = BinaryPrimitives.ReadUInt16BigEndian(stsd.Span[40..]), h = BinaryPrimitives.ReadUInt16BigEndian(stsd.Span[42..]);
-            return l > 0 && h > 0 ? (l, h) : null;
+            return l > 0 && h > 0 ? (l, h, duree) : null;
         }
         catch (Exception e) when (e is IOException or ArgumentException or IndexOutOfRangeException or OverflowException) { return null; }
     }

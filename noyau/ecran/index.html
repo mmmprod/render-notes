@@ -151,6 +151,11 @@ dialog .chemin span{margin-right:auto;overflow-wrap:anywhere}
 .carte b{display:block;margin-top:10px;font-weight:600;font-size:14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .carte small{color:var(--sourd);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .carte .nb{color:var(--gras)}
+.carte .de{color:#cfa6f5}
+.grille:has(.memeque){align-items:start} /* une question sous une vignette n'étire pas les voisines */
+.memeque{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:13px}
+.memeque span{flex:1 1 100%;overflow-wrap:anywhere}
+#reprise{margin:2px 0 6px;color:#cfa6f5;font-size:13px;overflow-wrap:anywhere}
 
 #salle{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 396px}
 #haut{grid-column:1/3;display:flex;gap:12px;align-items:center;padding:11px 16px;box-shadow:0 1px 0 #1a1a1a,0 2px 0 #ffffff14}
@@ -305,6 +310,9 @@ textarea::placeholder{color:#a8a8a8}
   <p data-en="Only these folders, with everything inside them. Never the rest of your disks.">Seulement ces dossiers, avec tout ce qu'ils contiennent. Jamais le reste de tes disques.</p>
   <div id="ouChercher"></div>
   <button id="ajouterLieu" data-en="Add a folder">Ajouter un dossier</button>
+  <h3 data-en="Same shot, several resolutions">Même plan, plusieurs définitions</h3>
+  <p data-en="When the same take exists in 480p, 1080p or 4K, rating one rates the others. A take you already rated never changes.">Quand la même prise existe en 480p, 1080p ou 4K, la note donnée à l'une vaut pour les autres. Une prise que tu as déjà notée ne change jamais.</p>
+  <div class="rang"><button id="memes"></button></div>
   <div class="rang fin"><button class="fort" id="finReglages" data-en="Close">Fermer</button></div>
 </dialog>
 
@@ -374,6 +382,7 @@ textarea::placeholder{color:#a8a8a8}
     <div id="liste"></div>
     <div id="bilan">
       <div class="rang"><h2 data-en="The whole render">Le rendu entier</h2><span id="globale" class="chiffres" role="status"></span></div>
+      <p id="reprise" hidden></p>
       <div class="rang" id="decision" role="group" aria-label="Ce que tu décides" data-en-aria-label="Your decision"><button class="garde" data-en="Keep">On garde</button><button class="refuse" data-en="Don't keep">On garde pas</button><button class="refait" data-en="Redo">On refait</button></div>
       <div id="etoiles"></div>
       <p id="na" hidden data-en="n/a: not rated, not counted in the average.">n/a : pas noté, ne compte pas dans la moyenne.</p>
@@ -469,7 +478,7 @@ touches(TAILLES)
 // La liste se relit quand on revient sur la fenêtre : une vidéo téléchargée entre-temps y apparaît.
 let vus='', liste=null, encore=false
 // Demandée pendant qu'elle se lit déjà, elle se relit après : un dossier ajouté à ce moment-là se montre quand même.
-function lister(){ encore=true; return liste??=(async()=>{ try{ while(encore){ encore=false; await relire() } }finally{ liste=null } })() }
+function lister(){ encore=true; return liste??=(async()=>{ try{ while(encore){ encore=false; await relire() } }finally{ liste=null; jumeler() } })() }
 async function relire(){
   let r; try{ const q=await api('/api/settings'); lieux=q.places; plis??=q.folded; r=await api('/api/recents?video='+combien.video+'&image='+combien.image+(filtrer()?'&all=1':'')+(tailles.size?'&sizes=1':'')) }catch(e){ if(!vus) $('recents').textContent=tr('Liste impossible à lire : ','The list could not be read: ')+e.message; return }
   const trouves={video:r.video.length,image:r.image.length}
@@ -496,7 +505,8 @@ async function relire(){
       if(it.seen) s.textContent=(it.done?tr('Traité, ','Done, '):tr('Déjà vu, ','Seen, '))+s.textContent
       if(parti) s.textContent=(k==='video'?tr('Vidéo introuvable, notes gardées. ','Video not found, notes kept. '):tr('Image introuvable, notes gardées. ','Picture not found, notes kept. '))+s.textContent
       if(it.notes){const q=document.createElement('small');q.className='nb';q.textContent=it.notes+(it.notes>1?' notes':' note');b.append(q)}
-      b.onclick=e=>{ if(!parti&&(coches.size||e.ctrlKey||e.shiftKey)) return cocher(it.id,e.shiftKey); haut=$('accueil').scrollTop; ouvrir({id:it.id}) }; b.oncontextmenu=e=>{ e.preventDefault(); if(!parti) menuDe(it,b,e) }; c.append(b); c.append(...parti?[retirer(it)]:[coche(it),poubelle(it,c)]); if(posees.has(it.id)) c.append(posees.get(it.id)); g.append(c)
+      if(it.from){const q=document.createElement('small');q.className='de';q.textContent=q.title=tr('Note reprise de ','Rating carried over from ')+it.from;b.append(q)}
+      b.onclick=e=>{ if(!parti&&(coches.size||e.ctrlKey||e.shiftKey)) return cocher(it.id,e.shiftKey); haut=$('accueil').scrollTop; ouvrir({id:it.id}) }; b.oncontextmenu=e=>{ e.preventDefault(); if(!parti) menuDe(it,b,e) }; c.append(b); c.append(...parti?[retirer(it)]:[coche(it),poubelle(it,c)]); if(it.maybe) c.append(memeQue(it)); if(posees.has(it.id)) c.append(posees.get(it.id)); g.append(c)
     }
     zone.append(h,g,voir)
   }
@@ -508,6 +518,39 @@ async function relire(){
   else if(!zone.firstChild&&filtrer()) zone.innerHTML='<p>'+(classe?tr('Rien de noté là-dessus.','Nothing rated on this.'):tr('Rien avec ces filtres.','Nothing matches these filters.'))+'</p>'
   else if(!zone.firstChild) zone.innerHTML='<p>'+tr('Aucune vidéo ni image dans les dossiers regardés. Charge un fichier avec le bouton violet, glisse-le ici, ou ajoute un dossier dans « Réglages ».','No video or image in the folders the app looks in. Load a file with the purple button, drop it here, or add a folder in “Settings”.')+'</p>'
 }
+
+// Dans le doute, l'app demande au lieu de reprendre la note.
+function memeQue(it){ const d=document.createElement('div'), q=document.createElement('span'); d.className='memeque'; q.textContent=tr('Même plan que '+it.maybe+' ?','Same shot as '+it.maybe+'?'); d.append(q)
+  for(const [t,same] of [[tr('Oui','Yes'),true],[tr('Non','No'),false]]){ const b=document.createElement('button'); b.textContent=t; b.onclick=async()=>{ try{ await api('/api/decide',{id:it.id,same}) }catch(e){ return toast(e.message) } vus=''; lister() }; d.append(b) }
+  return d }
+// La même prise en plusieurs définitions reprend la note donnée à l'une. L'app le voit aux images, huit par vidéo, regardées une seule fois, pendant que la liste est à l'écran et rien d'autre.
+let jumelle=null, aRevoir=false
+const auCalme=()=>!$('accueil').hidden&&!document.hidden&&!ouvre
+function jumeler(){ aRevoir=true; return jumelle??=(async()=>{ try{ while(aRevoir&&auCalme()){ aRevoir=false; await comparer() } }catch(e){ console.warn(e) }finally{ jumelle=null } })() }
+async function comparer(){
+  for(let avant='';;){
+    const r=await api('/api/same',{}); if(r.same||r.maybe!==douteuses){ douteuses=r.maybe; vus=''; await lister() }
+    const suite=r.look.join(); if(!suite||suite===avant) return; avant=suite // rien de neuf depuis la dernière fois : on s'arrête là
+    for(const id of r.look){ if(!auCalme()) return; await api('/api/look?id='+id,await regarder(id),true) }
+  } }
+let douteuses=0
+// Huit instants, au milieu d'une image : les deux définitions montrent alors la même. Rien si la vidéo ne s'ouvre pas.
+async function regarder(id){
+  const v=document.createElement('video'), l=new Uint8Array(8*576), attendre=(quoi,ms)=>new Promise((f,non)=>{ const t=setTimeout(()=>non(new Error('trop long')),ms); v.addEventListener(quoi,()=>{ clearTimeout(t); f() },{once:true}); v.addEventListener('error',()=>{ clearTimeout(t); non(new Error('illisible')) },{once:true}) })
+  v.muted=true; v.preload='auto'
+  try{ v.src='/media/'+id; await attendre('loadeddata',15000); const d=Math.max(1,Math.round(v.duration))
+    for(let i=0;i<8;i++){ const la=attendre('seeked',15000); v.currentTime=Math.min((i+.5)/8*d+1/48,v.duration-.05); await la; const f=new VideoFrame(v); try{ l.set(await reduire(f),i*576) }finally{ f.close() } }
+    return l
+  }catch(e){ return new Uint8Array(0) }finally{ vider(v) } }
+// Une image réduite à 32 x 18 gris, chacun la moyenne de sa case. Le gris se prend tel qu'il est dans le fichier : à l'écran, les couleurs du 480p et du 1080p suivent deux normes, et le même gris n'y donne pas la même.
+async function reduire(f){
+  const {width:L,height:H}=f.visibleRect, l=new Float64Array(576), n=new Uint32Array(576); let gris, large=L, a=1, b=0
+  if(/^(I4|NV12)/.test(f.format)){ const t=new Uint8Array(f.allocationSize()), [y]=await f.copyTo(t); gris=t.subarray(y.offset); large=y.stride; if(!f.colorSpace.fullRange) [a,b]=[255/219,-16*255/219] }
+  else{ // l'image reste dans la carte graphique : on refait le chemin à l'envers, avec la norme qu'elle a prise
+    const c=new OffscreenCanvas(L,H), g=c.getContext('2d',{willReadFrequently:true}), [r,v,z]=(f.colorSpace.matrix||(H<720?'':'bt709'))==='bt709'?[.2126,.7152,.0722]:[.299,.587,.114]; g.drawImage(f,0,0); const p=g.getImageData(0,0,L,H).data
+    gris=new Uint8Array(L*H); for(let i=0;i<gris.length;i++) gris[i]=p[4*i]*r+p[4*i+1]*v+p[4*i+2]*z }
+  for(let y=0;y<H;y++) for(let x=0,o=y*large,k=(y*18/H|0)*32;x<L;x++){ const m=k+(x*32/L|0); l[m]+=gris[o+x]; n[m]++ }
+  return Uint8Array.from(l,(s,i)=>Math.max(0,Math.min(255,Math.round(s/n[i]*a+b)))) }
 
 // Où servent ces prises ? Ce qui est demandé pendant une recherche part ensemble dans la suivante : dix clics ne font pas dix recherches.
 let attend=[], cherche=false
@@ -684,6 +727,7 @@ $('corbeille').onclick=()=>api('/api/bin',{}).catch(e=>toast(e.message))
 
 /* ---------- réglages ---------- */
 async function reglages(q,muet){ let r; try{ r=await api('/api/settings',q) }catch(e){ return toast(e.message,9000) }
+  const m=$('memes'), oui=r.same!==false; m.setAttribute('aria-pressed',oui); m.textContent=oui?tr('Activé','On'):tr('Désactivé','Off'); m.onclick=()=>reglages({same:!oui})
   $('ouNotes').textContent=r.notes; const z=$('ouChercher'); z.textContent=''
   for(const p of r.places){ const d=document.createElement('div'); d.className='chemin'; const s=document.createElement('span'); s.textContent=p; const b=document.createElement('button'); b.textContent=tr('Retirer','Remove'); b.disabled=r.places.length<2; b.onclick=()=>reglages({places:r.places.filter(x=>x!==p)})
     const c=document.createElement('button'); c.textContent=tr('Changer','Change'); c.onclick=async()=>{ const n=await choisir(); if(n&&n!==p) reglages({places:[...new Set(r.places.map(x=>x===p?n:x))]}) }; d.append(s,c,b); z.append(d) }
@@ -1161,12 +1205,13 @@ for(const [k,fr,en] of CRITERES){
     l.append(b) }
   l.append(document.createElement('i')); $('etoiles').append(l)
 }
-const bilanDe=()=>{ const g=cur.doc.grade||(cur.doc.grade={style:'',why:''}); delete g.from; return g } // retouchée ici, la note n'est plus une copie
+const bilanDe=()=>{ const g=cur.doc.grade||(cur.doc.grade={style:'',why:''}); delete g.from; delete g.follows; $('reprise').hidden=true; return g } // retouchée ici, la note n'est plus une copie
 function bilan(){ const g=cur.doc.grade||{style:'',why:''}, e=g.stars||{}, v=Object.values(e)
   for(const l of $('etoiles').children) [...l.querySelectorAll('button')].forEach((b,i)=>{ b.classList.toggle('oui',i<(e[l.dataset.k]||0)); b.setAttribute('aria-pressed',e[l.dataset.k]===i+1) })
   for(const l of $('etoiles').children) l.lastChild.textContent=e[l.dataset.k]?'':'n/a'
   $('na').hidden=v.length===CRITERES.length
   for(const b of $('decision').children) b.setAttribute('aria-pressed',b.className===g.decision)
+  $('reprise').hidden=!g.from; $('reprise').textContent=g.from?tr('Note reprise de '+g.from+'. Touche une étoile et elle devient la sienne.','Rating carried over from '+g.from+'. Touch a star and it becomes its own.'):''
   const G=$('globale'); G.textContent=''
   if(v.length){ const m=v.reduce((a,b)=>a+b,0)/v.length, s=document.createElement('span'); s.className='barre'; s.textContent='★★★★★'; s.setAttribute('aria-hidden','true'); s.style.setProperty('--p',m*20+'%'); G.append(s,(+m.toFixed(1)).toLocaleString(PAYS)+tr(' sur 5',' out of 5')) }
   else if(g.score!=null) G.textContent=g.score+tr(' sur 10',' out of 10')
