@@ -11,7 +11,7 @@
                 <ScalarTransition Duration="0:0:0.3" />
             </Border.OpacityTransition>
             <Border.Background>
-                <ImageBrush ImageSource="ms-appx:///Assets/Lancement.jpg" Stretch="UniformToFill" AlignmentX="Left" AlignmentY="Bottom" />
+                <ImageBrush x:Name="Photo" ImageSource="ms-appx:///Assets/Lancement.jpg" Stretch="UniformToFill" AlignmentX="Left" AlignmentY="Bottom" />
             </Border.Background>
         </Border>
     </Grid>

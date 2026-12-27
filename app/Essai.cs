@@ -19,7 +19,7 @@ partial class Ecran
     void Chronometrer()
     {
         if (File.Exists(Path.Combine(ApplicationData.Current.LocalFolder.Path, "sansimage"))) { Fond.Children.Remove(Lancement); return; }
-        ((Windows.UI.Xaml.Media.ImageBrush)Lancement.Background).ImageOpened += (_, _) => Dater("image");
+        Photo.ImageOpened += (_, _) => Dater("image");
     }
 
     async Task Obeir()

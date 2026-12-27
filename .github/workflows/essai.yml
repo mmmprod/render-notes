@@ -149,6 +149,8 @@ jobs:
             Get-WinEvent -LogName $j -MaxEvents 60 -ErrorAction SilentlyContinue | Where-Object { $j -ne 'Application' -or $_.LevelDisplayName -eq 'Error' } |
               Format-List TimeCreated, Id, ProviderName, Message | Out-File "preuves\journal_$($j -replace '\W', '_').txt" -Width 400
           }
+          # les plantages, aussi dans le journal de l'essai
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 1, 2 } -MaxEvents 6 -ErrorAction SilentlyContinue | Format-List TimeCreated, ProviderName, Message
 
       # Les mêmes preuves, sur une branche à part : elle ne garde que le dernier essai.
       - name: Ranger les preuves
