@@ -10,7 +10,7 @@ const partie = async part => {
   for (let i = 0; i < 12; i++) { fs.copyFileSync(videos + '/essai deux, été.mp4', dossier + `/copie ${i}.mp4`); fs.appendFileSync(dossier + `/copie ${i}.mp4`, Buffer.alloc(8 + i)) }
   const srv = spawn(serveur, [], { env: { ...process.env, HOME: maison, XDG_CACHE_HOME: maison + '/.cache', ANNOTER_DONNES: dossier, ANNOTER_NOTES: dossier + '/NOTES_RENDUS' } }); let url = ''; srv.stdout.on('data', d => url += d); while (!url.includes('\n')) await pause(50)
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1600, height: 860 } }), erreurs = []
-  juge = await b.newPage()
+  const juge = await b.newPage()
   p.on('pageerror', e => erreurs.push(e.message)); p.setDefaultTimeout(8000)
   try {
     await p.goto(url.trim()); await p.evaluate(d => api('/api/settings', { places: [d] }).then(() => { vus = ''; return lister() }), dossier)
