@@ -60,7 +60,7 @@ async ({ video, autre, fixe }) => {
   await ouvre(fixe); dit('infos', $('infos').textContent); await entourer(2, .5, .5, .3, .1); ecrit('texte', 'trop sombre'); clic('ajouter'); etoile('coherence', 1); await rentrer()
 
   // ---- tout se retrouve
-  await ouvre(video); dit('rouvert', textes()); dit('globale', $('globale').textContent); dit('texte pour Claude', cur.text.replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Fidèle à ma demande|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')); await rentrer()
+  await ouvre(video); dit('rouvert', textes()); dit('globale', $('globale').textContent); dit('texte pour Claude', cur.text.replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Fidèle à ma demande|Rendu du décor|Fidélité objets et décor|Fidélité du comédien) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')); await rentrer()
   const pli = [...document.querySelectorAll('.pli')].find(b => b.textContent.startsWith('Dernières images')); clic(pli); await pause(300); dit('images repliées', pli.getAttribute('aria-expanded'))
   dit('réglage gardé', JSON.stringify((await api('/api/settings')).folded))
   barres.remove()

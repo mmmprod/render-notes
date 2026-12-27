@@ -36,7 +36,7 @@ function comparer(a, b) {
   for (const f of B.filter(f => !A.includes(f))) non('en trop : ' + f)
   for (const f of A.filter(f => B.includes(f))) {
     let x = fs.readFileSync(a + f), y = fs.readFileSync(b + f)
-    if (!f.endsWith('.jpg')) { x = Buffer.from(x.toString().replace(DATE, 'DATE')); y = Buffer.from(y.toString().replace(DATE, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Fidèle à ma demande|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')) /* les critères renommés et ajouté depuis */ }
+    if (!f.endsWith('.jpg')) { x = Buffer.from(x.toString().replace(DATE, 'DATE')); y = Buffer.from(y.toString().replace(DATE, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Fidèle à ma demande|Rendu du décor|Fidélité objets et décor|Fidélité du comédien) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')) /* les critères renommés et ajouté depuis */ }
     if (x.equals(y)) { console.log('OK  ' + f + ', ' + x.length + ' octets'); continue }
     let i = 0; while (x[i] === y[i]) i++
     non(f + ' : premier écart à l\'octet ' + i + (f.endsWith('.jpg') ? '' : '\n    1.5  …' + JSON.stringify(x.toString('utf8', Math.max(0, i - 60), i + 60)) + '\n    app  …' + JSON.stringify(y.toString('utf8', Math.max(0, i - 60), i + 60))))

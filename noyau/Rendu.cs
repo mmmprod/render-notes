@@ -55,8 +55,8 @@ sealed class Rendu
     public Bilan? Bilan;
 
     // Les mêmes critères, dans le même ordre, sont dans ecran/index.html.
-    static readonly (string Cle, string Nom, string Anglais)[] criteres = [("prompt", "Fidèle à ma demande", "Matches my request"), ("lumiere", "Lumière", "Lighting"), ("qualite", "Qualité graphique", "Visual quality"), ("decor", "Rendu du décor", "Environment rendering"), ("scene", "Mise en scène", "Directing"),
-        ("jeu", "Jeu d'acteur", "Acting"), ("coherence", "Cohérence et logique", "Consistency and logic"), ("physique", "Physique", "Physics")];
+    static readonly (string Cle, string Nom, string Anglais)[] criteres = [("prompt", "Fidèle à ma demande", "Matches my request"), ("lumiere", "Lumière", "Lighting"), ("qualite", "Qualité graphique", "Visual quality"), ("decor", "Rendu du décor", "Environment rendering"), ("objets", "Fidélité objets et décor", "Props and set accuracy"), ("scene", "Mise en scène", "Directing"),
+        ("jeu", "Jeu d'acteur", "Acting"), ("comedien", "Fidélité du comédien", "Actor likeness"), ("coherence", "Cohérence et logique", "Consistency and logic"), ("physique", "Physique", "Physics")];
 
     // Ce que la page range en français dans notes.json : l'avis, ce qui cloche dans un raccord, le style.
     static readonly Dictionary<string, string> anglais = new()
@@ -148,8 +148,9 @@ sealed class Rendu
     public string Bref => string.Join(" ", new[] { Bilan?.Decision switch { "garde" => Tr("Gardé", "Kept"), "refuse" => Tr("Pas gardé", "Not kept"), "refait" => Tr("À refaire", "Redo"), _ => "" },
         Moyenne is { } m ? "★ " + Json.Nombre(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10).Replace('.', Francais ? ',' : '.') : "" }.Where(t => t != ""));
 
-    /// La moyenne des critères notés, sur 5 ; rien si aucun ne l'est. Une note des versions 1.1 et 1.2, sur 10, est ramenée sur 5.
     public IEnumerable<(string Critere, int Note)> Etoiles => criteres.Select(c => (c.Cle, Etoile(c.Cle))).Where(e => e.Item2 > 0);
+
+    /// La moyenne des critères notés, sur 5 ; rien si aucun ne l'est. Une note des versions 1.1 et 1.2, sur 10, est ramenée sur 5.
     public double? Moyenne => criteres.Select(c => Etoile(c.Cle)).Where(v => v > 0).ToList() is { Count: > 0 } l ? (double)l.Sum() / l.Count : Bilan?.Sur10 / 2.0;
 
     /// La note du rendu entier, en toutes lettres ; vide si aucun critère n'est noté.

@@ -40,7 +40,7 @@ static partial class Comparaison
     }
 
     static List<string> Fichiers(string d) => [.. Directory.GetFiles(d, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(d, f)).Order(StringComparer.Ordinal)];
-    static byte[] SansDate(byte[] b) => Encoding.Latin1.GetBytes(Dates().Replace(Encoding.Latin1.GetString(b), "DATE").Replace(Latin("Qualité graphique"), Latin("Qualité du rendu")).Replace(Latin("Cohérence et logique"), Latin("Cohérence")).Replace(Latin("- Fidèle à ma demande : n/a\n"), "").Replace(Latin("- Rendu du décor : n/a\n"), ""));
+    static byte[] SansDate(byte[] b) => Encoding.Latin1.GetBytes(Dates().Replace(Encoding.Latin1.GetString(b), "DATE").Replace(Latin("Qualité graphique"), Latin("Qualité du rendu")).Replace(Latin("Cohérence et logique"), Latin("Cohérence")).Replace(Latin("- Fidèle à ma demande : n/a\n"), "").Replace(Latin("- Rendu du décor : n/a\n"), "").Replace(Latin("- Fidélité objets et décor : n/a\n"), "").Replace(Latin("- Fidélité du comédien : n/a\n"), ""));
     static string Latin(string s) => Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(s));
 
     static string Premier(byte[] x, byte[] y)

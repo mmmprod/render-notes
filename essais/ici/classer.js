@@ -9,7 +9,7 @@ let rates = 0; const vrai = (q, b) => { if (!b) rates++; console.log((b ? 'OK  '
   setTimeout(() => { console.log('ARRÊT : rien de fini en 90 secondes'); process.exit(1) }, 9e4).unref()
   fs.rmSync(maison, { recursive: true, force: true }); fs.mkdirSync(R, { recursive: true })
   // dans l'ordre du temps, de la plus récente à la plus ancienne ; la meilleure en jeu est la plus vieille, derrière « Voir plus »
-  const l = { 'a.mp4': { jeu: 3, prompt: 5, lumiere: 1 }, 'b.mp4': { jeu: 4 }, 'c.mp4': { prompt: 4, lumiere: 5 }, 'd.mp4': {}, 'e.mp4': { jeu: 4, lumiere: 5 }, 'f.png': { lumiere: 2 }, 'g.png': { lumiere: 4 } }, poser = (n, i) => { const f = R + '/' + n; fs.copyFileSync(videos + (n.endsWith('png') ? '/essai image.png' : '/essai deux, été.mp4'), f); fs.appendFileSync(f, Buffer.alloc(8 + i)); fs.utimesSync(f, 1.79e9 - i * 60, 1.79e9 - i * 60) }
+  const l = { 'a.mp4': { jeu: 3, prompt: 5, lumiere: 1 }, 'b.mp4': { jeu: 4 }, 'c.mp4': { prompt: 4, lumiere: 5 }, 'd.mp4': { comedien: 1, objets: 3 }, 'e.mp4': { jeu: 4, lumiere: 5 }, 'f.png': { lumiere: 2 }, 'g.png': { lumiere: 4 } }, poser = (n, i) => { const f = R + '/' + n; fs.copyFileSync(videos + (n.endsWith('png') ? '/essai image.png' : '/essai deux, été.mp4'), f); fs.appendFileSync(f, Buffer.alloc(8 + i)); fs.utimesSync(f, 1.79e9 - i * 60, 1.79e9 - i * 60) }
   Object.keys(l).forEach(poser); for (let i = 0; i < 26; i++) poser('z' + String(i).padStart(2, '0') + '.mp4', 20 + i); poser('vieille.mp4', 99); l['vieille.mp4'] = { jeu: 5, lumiere: 1 }
   const srv = spawn(noyau, [], { env: { ...process.env, HOME: maison, ANNOTER_DONNES: R, ANNOTER_FOLDER: R, ANNOTER_BIN: maison + '/Corbeille' } }); let dit = ''; srv.stdout.on('data', d => dit += d); srv.stderr.on('data', d => console.log('serveur : ' + d))
   for (let i = 0; i < 100 && !dit.includes('\n'); i++) await pause(50)
@@ -28,7 +28,7 @@ let rates = 0; const vrai = (q, b) => { if (!b) rates++; console.log((b ? 'OK  '
       await p.evaluate(async () => { await new Promise(f => setTimeout(f, 450)); await flush() }); await p.locator('#retour').click(); await p.locator('#accueil:visible').waitFor(); await fini() }
     const depart = await noms(0), ecrits = () => fs.readdirSync(R + '/NOTES_RENDUS', { recursive: true }).filter(f => /notes\.json|NOTES\.md$/.test(f)).sort().map(f => fs.readFileSync(R + '/NOTES_RENDUS/' + f, 'utf8')).join(), avant = ecrits()
 
-    await bouton.click(); vrai('neuf façons de classer', (await menu.locator('button').allInnerTexts()).map(t => t.trim()).join() === 'Note globale,Fidèle à ma demande,Lumière,Qualité graphique,Rendu du décor,Mise en scène,Jeu d\'acteur,Cohérence et logique,Physique'); await p.screenshot({ path: travail + '/classer_1.png' })
+    await bouton.click(); vrai('onze façons de classer', (await menu.locator('button').allInnerTexts()).map(t => t.trim()).join() === 'Note globale,Fidèle à ma demande,Lumière,Qualité graphique,Rendu du décor,Fidélité objets et décor,Mise en scène,Jeu d\'acteur,Fidélité du comédien,Cohérence et logique,Physique'); await p.screenshot({ path: travail + '/classer_1.png' })
     await p.keyboard.press('Escape'); vrai('Échap ferme le menu, rien n\'est classé', !await menu.isVisible() && await noms(0) === depart)
     await classer('Jeu d\'acteur'); vrai('jeu d\'acteur : la meilleure d\'abord, même très ancienne ; à égalité, la mieux notée en tout : ' + await noms(0), await noms(0) === 'vieille e b a'); await p.screenshot({ path: travail + '/classer_2.png' })
     vrai('l\'étoile de la vignette est celle du critère', await avis('vieille') === '★ 5' && await avis('b.mp4') === 'Gardé ★ 4' && await avis('a.mp4') === '★ 3')
@@ -36,7 +36,8 @@ let rates = 0; const vrai = (q, b) => { if (!b) rates++; console.log((b ? 'OK  '
     vrai('aucune image notée en jeu : pas de rang d\'images', await p.locator('#recents .grille').count() === 1)
     await classer('Lumière'); vrai('lumière, vidéos et images : ' + await noms(0) + ' / ' + await noms(1), await noms(0) === 'c e a vieille'); vrai('images classées aussi', await noms(1) === 'g f')
     await classer('Fidèle à ma demande'); vrai('fidèle à ma demande', await noms(0) === 'a c')
-    await classer('Note globale'); vrai('note globale : ' + await noms(0), await noms(0) === 'c e b a vieille' && await avis('c.mp4') === '★ 4,5')
+    await classer('Fidélité du comédien'); vrai('fidélité du comédien, l\'ancienne note n\'en a pas', await noms(0) === 'd')
+    await classer('Note globale'); vrai('note globale : ' + await noms(0), await noms(0) === 'c e b a vieille d' && await avis('c.mp4') === '★ 4,5')
     await p.locator('#filtres').getByRole('button', { name: 'On garde', exact: true }).click(); await fini(); vrai('avec un filtre : la meilleure des gardées', await noms(0) === 'b')
     await p.locator('#filtres').getByRole('button', { name: 'On garde', exact: true }).click(); await fini()
     await classer('Physique'); vrai('rien de noté : c\'est dit', (await p.locator('#recents').innerText()).includes('Rien de noté'))
@@ -46,7 +47,7 @@ let rates = 0; const vrai = (q, b) => { if (!b) rates++; console.log((b ? 'OK  '
     await p.locator('.critere[data-k=jeu] button').nth(4).click(); await p.evaluate(async () => { await new Promise(f => setTimeout(f, 450)); await flush() }); await p.locator('#retour').click(); await p.locator('#accueil:visible').waitFor(); await fini(); vrai('une étoile de plus, et elle monte : ' + await noms(0), await noms(0) === 'a vieille e b')
     await p.locator('#toutMontrer').click(); await fini(); vrai('« Tout montrer » éteint aussi le classement', await noms(0) === depart)
     await classer('Lumière'); await p.evaluate(() => api('/api/settings', { lang: 'en' })); await p.reload(); await p.locator('.carte').first().waitFor(); vrai('à la réouverture, tout se montre, dans l\'ordre du temps', await noms(0) === depart)
-    vrai('en anglais', (await bouton.innerText()).trim() === 'Best rated'); await bouton.click(); vrai('le menu aussi', (await menu.locator('button').allInnerTexts()).map(t => t.trim()).join() === 'Overall mark,Matches my request,Lighting,Visual quality,Environment rendering,Directing,Acting,Consistency and logic,Physics')
+    vrai('en anglais', (await bouton.innerText()).trim() === 'Best rated'); await bouton.click(); vrai('le menu aussi', (await menu.locator('button').allInnerTexts()).map(t => t.trim()).join() === 'Overall mark,Matches my request,Lighting,Visual quality,Environment rendering,Props and set accuracy,Directing,Acting,Actor likeness,Consistency and logic,Physics')
     vrai('aucune erreur dans la page', !erreurs.length)
     if (rates) throw new Error(rates + ' points à revoir')
   } catch (e) { rates++; console.log('RATÉ : ' + e.message.split('\n').slice(0, 5).join('\n') + (erreurs.length ? ' ; page : ' + erreurs.join(' | ') : '')); if (p) await p.screenshot({ path: travail + '/classer_echec.png' }).catch(() => {}) }

@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), { spawn } = require('child_pro
 const [temoin, noyau, videos, travail] = process.argv.slice(2, 6).map(p => path.resolve(p)), combien = +(process.argv[6] || 600), graine = +(process.argv[7] || 1)
 const maison = travail + '/maison_hasard', dossier = maison + '/Rendus', notes = dossier + '/NOTES_RENDUS'
 const FICHIERS = ['essai une minute.mp4', 'essai deux, été.mp4', 'essai image.png'], sha = b => createHash('sha1').update(b).digest('hex')
-const DATE = /\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, net = t => t.replace(DATE, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Fidèle à ma demande|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')
+const DATE = /\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, net = t => t.replace(DATE, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Fidèle à ma demande|Rendu du décor|Fidélité objets et décor|Fidélité du comédien) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')
   .replace(/(\n|\\n)(?:(?!\n|\\n).)*_zoom(?:avant)?\.jpg(?:(?!\n|\\n).)*/g, '') // le détail net d'une note dont le tracé est effacé s'en va, la 1.5 le gardait : cette seule ligne et ce seul fichier ne se comparent pas ici
 const range = v => Array.isArray(v) ? v.map(range) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, range(v[k])])) : v
 
