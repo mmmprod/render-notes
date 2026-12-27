@@ -23,7 +23,7 @@ Gratuit, code ouvert, sans compte. Rien ne sort de ton PC.
 
 ![Deux plans comparés côte à côte, avec les raisons cochées](docs/continuity.jpg)
 
-**Ton goût, en étoiles.** Le prompt est-il suivi ? Lumière, qualité graphique, mise en scène, jeu d'acteur, cohérence et logique, physique. Note ce qui compte, laisse le reste, tu as une note globale. Avec le temps, tes notes disent ce que tu aimes.
+**Ton goût, en étoiles.** Le prompt est-il suivi ? Lumière, qualité graphique, rendu du décor, mise en scène, jeu d'acteur, cohérence et logique, physique. Note ce qui compte, laisse le reste, tu as une note globale. Avec le temps, tes notes disent ce que tu aimes.
 
 **Des prises bien rangées.** Les prises vues et annotées sont cerclées de couleurs différentes. Coche les mauvaises et jette-les ensemble : elles vont à la Corbeille, et l'app te prévient si un de tes documents s'en sert encore.
 

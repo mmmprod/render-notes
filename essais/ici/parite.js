@@ -21,7 +21,7 @@ async function jouer(nom, programme) {
     const debut = Date.now(), vu = await p.evaluate(`(${fs.readFileSync(__dirname + '/../scenario.js', 'utf8').replace(/^(\/\/.*\n)+/, '')})(${JSON.stringify(NOMS)})`)
     console.log(nom + ' : scénario joué en ' + Math.round((Date.now() - debut) / 1000) + ' s' + (erreurs.length ? ', erreurs de page : ' + erreurs.join(' | ') : ''))
     await p.screenshot({ path: travail + '/' + nom + '.png' })
-    if (nom === 'nouveau') { const v = await p.evaluate(() => $('version') ? $('version').textContent + ' | ' + document.title : 'rien'); if (v !== 'Version 2.9 | Render Notes 2.9') throw new Error('numéro de version pas visible : ' + v) }
+    if (nom === 'nouveau') { const v = await p.evaluate(() => $('version') ? $('version').textContent + ' | ' + document.title : 'rien'); if (v !== 'Version 2.9.1 | Render Notes 2.9.1') throw new Error('numéro de version pas visible : ' + v) }
     fs.rmSync(travail + '/' + nom, { recursive: true, force: true }); fs.cpSync(notes, travail + '/' + nom, { recursive: true })
     return vu
   } finally { await b.close(); srv.kill() }
@@ -36,7 +36,7 @@ function comparer(a, b) {
   for (const f of B.filter(f => !A.includes(f))) non('en trop : ' + f)
   for (const f of A.filter(f => B.includes(f))) {
     let x = fs.readFileSync(a + f), y = fs.readFileSync(b + f)
-    if (!f.endsWith('.jpg')) { x = Buffer.from(x.toString().replace(DATE, 'DATE')); y = Buffer.from(y.toString().replace(DATE, 'DATE').replace(/Qualité graphique|Cohérence et logique|- Suivi du prompt : n\/a(\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')) /* les critères renommés et ajouté depuis */ }
+    if (!f.endsWith('.jpg')) { x = Buffer.from(x.toString().replace(DATE, 'DATE')); y = Buffer.from(y.toString().replace(DATE, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Suivi du prompt|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')) /* les critères renommés et ajouté depuis */ }
     if (x.equals(y)) { console.log('OK  ' + f + ', ' + x.length + ' octets'); continue }
     let i = 0; while (x[i] === y[i]) i++
     non(f + ' : premier écart à l\'octet ' + i + (f.endsWith('.jpg') ? '' : '\n    1.5  …' + JSON.stringify(x.toString('utf8', Math.max(0, i - 60), i + 60)) + '\n    app  …' + JSON.stringify(y.toString('utf8', Math.max(0, i - 60), i + 60))))

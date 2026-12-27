@@ -990,7 +990,7 @@ function rendre(tout=true){
   marqueIci(); bilan()
 }
 const STYLES=[['Animé, 3D peinte','Animated, painted 3D'],['Animé, 3D lisse','Animated, smooth 3D'],['Animé, dessin 2D','Animated, 2D drawing'],['Prise de vue réelle','Live action'],['Autre','Other']]
-const CRITERES=[['prompt',tr('Suivi du prompt','Prompt adherence')],['lumiere',tr('Lumière','Lighting')],['qualite',tr('Qualité graphique','Visual quality')],['scene',tr('Mise en scène','Directing')],['jeu',tr('Jeu d\'acteur','Acting')],['coherence',tr('Cohérence et logique','Consistency and logic')],['physique',tr('Physique','Physics')]] // les mêmes que dans Rendu.cs
+const CRITERES=[['prompt',tr('Suivi du prompt','Prompt adherence')],['lumiere',tr('Lumière','Lighting')],['qualite',tr('Qualité graphique','Visual quality')],['decor',tr('Rendu du décor','Environment rendering')],['scene',tr('Mise en scène','Directing')],['jeu',tr('Jeu d\'acteur','Acting')],['coherence',tr('Cohérence et logique','Consistency and logic')],['physique',tr('Physique','Physics')]] // les mêmes que dans Rendu.cs
 for(const [k,en] of STYLES) $('genre').add(new Option(tr(k,en),k))
 for(const [k,t] of CRITERES){
   const l=document.createElement('div'); l.className='critere'; l.dataset.k=k; l.setAttribute('role','group'); l.setAttribute('aria-label',t)

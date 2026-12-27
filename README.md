@@ -23,7 +23,7 @@ Free, open source, no account. Nothing leaves your PC.
 
 ![Two shots compared side by side, with the reasons ticked](docs/continuity.jpg)
 
-**Your taste, in stars.** Did it follow the prompt? Lighting, visual quality, directing, acting, consistency and logic, physics. Rate what matters, skip the rest, get an overall mark. Over time, your notes say what you like.
+**Your taste, in stars.** Did it follow the prompt? Lighting, visual quality, environment, directing, acting, consistency and logic, physics. Rate what matters, skip the rest, get an overall mark. Over time, your notes say what you like.
 
 **A tidy pile of takes.** Seen and annotated takes are outlined in different colours. Tick the bad ones and discard them together: they go to the Recycle Bin, and the app warns you if one of your documents still uses them.
 
@@ -53,7 +53,7 @@ Needs 64-bit Windows 10 (version 2004 or later) or Windows 11. To uninstall: Sta
 With the [GitHub command line](https://cli.github.com), this proves that the zip was built here, from this code:
 
 ```
-gh attestation verify RenderNotes-2.9.zip --repo mmmprod/render-notes
+gh attestation verify RenderNotes-2.9.1.zip --repo mmmprod/render-notes
 ```
 
 Found a security problem? See [SECURITY.md](SECURITY.md).
