@@ -121,7 +121,11 @@ dialog p{color:var(--sourd);margin:0 0 10px}
 #renommerOu{color:var(--texte)}
 #menu{position:fixed;z-index:5;background:linear-gradient(#525252,#424242);border-radius:9px;padding:5px;box-shadow:var(--plaque)}
 #menu button{display:block;width:100%;text-align:left;background:none;box-shadow:none;padding:8px 16px}
-#menu button:hover,#menu button:focus-visible{background:var(--rouge);color:#fff}
+#menu button:hover,#menu button:focus-visible{background:#8631c6;color:#fff}
+#menu #menuEffacer:is(:hover,:focus-visible){background:var(--rouge)}
+#menu [hidden]{display:none}
+#menuColler{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#coller p{overflow-wrap:anywhere}#coller .rang{margin-top:22px;justify-content:flex-end}
 dialog .chemin{display:flex;gap:10px;align-items:center;background:var(--creux);box-shadow:var(--puits);border-radius:9px;padding:8px 8px 8px 14px;margin-bottom:9px;user-select:text}
 dialog .chemin span{margin-right:auto;overflow-wrap:anywhere}
 .carte video,.carte img{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
@@ -283,7 +287,14 @@ textarea::placeholder{color:#a8a8a8}
   <div class="rang fin"><button class="fort" id="finReglages" data-en="Close">Fermer</button></div>
 </dialog>
 
-<div id="menu" role="menu" hidden><button role="menuitem" data-en="Delete from disk">Effacer du disque</button></div>
+<div id="menu" role="menu" hidden><button role="menuitem" id="menuCopier" data-en="Copy rating">Copier la note</button><button role="menuitem" id="menuColler"></button><button role="menuitem" id="menuEffacer" data-en="Delete from disk">Effacer du disque</button></div>
+<dialog id="coller" aria-labelledby="collerTitre">
+  <h2 id="collerTitre" data-en="Replace the rating?">Remplacer la note ?</h2>
+  <p id="collerDit"></p>
+  <p id="collerPar"></p>
+  <p data-en="The notes you placed on its frames stay.">Les notes que tu as posées sur ses images restent.</p>
+  <div class="rang"><button id="collerNon" autofocus data-en="Cancel">Annuler</button><button class="fort" id="collerOui" data-en="Replace">Remplacer</button></div>
+</dialog>
 <dialog id="effacer" aria-labelledby="effacerTitre">
   <h2 id="effacerTitre" data-en="Delete from disk?">Effacer du disque ?</h2>
   <b></b>
@@ -538,7 +549,8 @@ addEventListener('keydown',e=>{ if(e.key!=='Escape'||document.querySelector('dia
 let choisi=null
 const fermerMenu=()=>{ $('menu').hidden=true }
 function menuDe(it,b,e){ choisi=it; const m=$('menu'), r=b.getBoundingClientRect(); m.hidden=false
-  m.style.left=clamp(e.clientX||r.left+20,0,innerWidth-m.offsetWidth-4)+'px'; m.style.top=clamp(e.clientY||r.top+20,0,innerHeight-m.offsetHeight-4)+'px'; m.firstChild.focus({focusVisible:false}) }
+  $('menuCopier').hidden=!it.done; $('menuColler').hidden=!copiee||copiee.id===it.id; if(copiee) $('menuColler').textContent=tr('Coller la note de ','Paste rating from ')+copiee.name
+  m.style.left=clamp(e.clientX||r.left+20,0,innerWidth-m.offsetWidth-4)+'px'; m.style.top=clamp(e.clientY||r.top+20,0,innerHeight-m.offsetHeight-4)+'px'; m.querySelector('button:not([hidden])').focus({focusVisible:false}) }
 addEventListener('pointerdown',e=>{ if(!$('menu').contains(e.target)) fermerMenu() },true)
 addEventListener('keydown',e=>{ if(e.key==='Escape') fermerMenu() },true)
 // Chaque bouton répond au clic : il s'enfonce et un halo violet en part. Le halo reste seul si Windows est réglé sans animations.
@@ -546,7 +558,22 @@ const immobile=matchMedia('(prefers-reduced-motion: reduce)')
 addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const s=immobile.matches?1:b.offsetWidth>200?.97:.88
   b.animate([{scale:s,outline:'3px solid #da8cff',outlineOffset:'0px'},{scale:1,outline:'3px solid #da8cff00',outlineOffset:'8px'}],{duration:320,easing:'ease-out'}) },true)
 addEventListener('blur',fermerMenu); $('accueil').addEventListener('scroll',fermerMenu); $('menu').oncontextmenu=e=>e.preventDefault()
-$('menu').firstChild.onclick=async()=>{ fermerMenu(); const it=choisi, D=$('effacer'), oui=$('effacerOui'); let u=null
+// La note du rendu entier se copie d'une vignette à l'autre. Sur un rendu déjà noté, rien ne change sans un oui.
+let copiee=null
+$('menuCopier').onclick=async()=>{ fermerMenu(); const it=choisi
+  try{ const r=await api('/api/copy',{id:it.id}); copiee={id:it.id,name:it.name,rating:r.rating}
+    toast(tr('Note copiée','Rating copied')+(r.rating?tr(' : ',': ')+r.rating:'')+tr('. Clic droit sur une autre vignette pour la coller.','. Right-click another thumbnail to paste it.')+(r.notes?tr(' Les notes posées sur ses images restent sur elle.',' Notes placed on its frames stay with it.'):''),6000)
+  }catch(e){ toast(e.message,9000) } }
+async function coller(it,replace){
+  try{ const r=await api('/api/paste',{id:it.id,replace})
+    if(!r.pasted){ const D=$('coller'), bout=(t,w)=>t+(w?(t?', ':'')+tr('« ','“')+w+tr(' »','”'):'')
+      $('collerDit').textContent=it.name+tr(' a déjà : ',' already has: ')+bout(r.rated,r.why); $('collerPar').textContent=tr('Elle serait remplacée par celle de ','It would be replaced by the one from ')+copiee.name+(copiee.rating?tr(' : ',': ')+copiee.rating:'')
+      $('collerOui').onclick=()=>{ D.close(); coller(it,true) }; return D.showModal() }
+    vus=''; await lister(); toast(tr('Note collée sur ','Rating pasted on ')+it.name)
+  }catch(e){ toast(e.message,9000) } }
+$('menuColler').onclick=()=>{ fermerMenu(); coller(choisi,false) }
+$('collerNon').onclick=()=>$('coller').close()
+$('menuEffacer').onclick=async()=>{ fermerMenu(); const it=choisi, D=$('effacer'), oui=$('effacerOui'); let u=null
   D.querySelector('b').textContent=it.name; $('effacerFichiers').textContent=''; $('effacerOu').textContent=tr('Je regarde où ce fichier sert. La première fois, une minute au plus.','Checking where this file is used. The first time, a minute at most.'); oui.disabled=true; oui.textContent=tr('Effacer pour de bon','Delete for good'); D.showModal()
   oui.onclick=async()=>{ oui.disabled=true; oui.textContent=tr('J\'efface…','Deleting…')
     try{ const q=await api('/api/throw',{ids:u.files.map(f=>f.id),forever:true}); if(q.error) throw new Error(q.error); toast(tr('Effacé du disque : ','Deleted from disk: ')+it.name) }catch(e){ toast(tr('Pas effacé : ','Not deleted: ')+e.message,12000) }
@@ -1084,7 +1111,7 @@ for(const [k,fr,en] of CRITERES){
     l.append(b) }
   l.append(document.createElement('i')); $('etoiles').append(l)
 }
-const bilanDe=()=>cur.doc.grade||(cur.doc.grade={style:'',why:''})
+const bilanDe=()=>{ const g=cur.doc.grade||(cur.doc.grade={style:'',why:''}); delete g.from; return g } // retouchée ici, la note n'est plus une copie
 function bilan(){ const g=cur.doc.grade||{style:'',why:''}, e=g.stars||{}, v=Object.values(e)
   for(const l of $('etoiles').children) [...l.querySelectorAll('button')].forEach((b,i)=>{ b.classList.toggle('oui',i<(e[l.dataset.k]||0)); b.setAttribute('aria-pressed',e[l.dataset.k]===i+1) })
   for(const l of $('etoiles').children) l.lastChild.textContent=e[l.dataset.k]?'':'n/a'

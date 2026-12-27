@@ -98,6 +98,8 @@ public sealed partial class Noyau
                 ("POST", "/api/reveal") => Fait(() => fenetres.Montrer(AMontrer(d), [])),
                 ("POST", "/api/show") => OuvrirDossiers(d),
                 ("POST", "/api/rename") => Renommer(d),
+                ("POST", "/api/copy") => Copier(d),
+                ("POST", "/api/paste") => Coller(d),
                 ("GET", _) when morceaux is ["", "media", var id] => Media(d, id),
                 ("GET", _) when morceaux is ["", "vignette", var id] => Vignette(id),
                 ("GET", _) when morceaux is ["", "image", var id, var nom] => ImageDeNote(id, nom),
@@ -621,7 +623,7 @@ public sealed partial class Noyau
     {
         var s = new StringBuilder(Tr("# Rendus annotés, le plus récent en premier\n\nPour Claude : lire le NOTES.md du premier dossier, puis ouvrir ses images.\n\n", "# Annotated renders, most recent first\n\nFor Claude: read the NOTES.md of the first folder, then open its images.\n\n"));
         foreach (var (d, x) in Rendus(Notes).OrderByDescending(x => x.Rendu.Change, StringComparer.Ordinal))
-            s.Append($"- {x.Change}{Tr(" :", ":")} {x.Notes?.Count ?? 0} note(s){(x.AUnBrouillon ? Tr(" et un brouillon", " and a draft") : "")}{(x.Parfaits is > 0 and var p ? Tr($", {p} passage(s) parfait(s)", $", {p} perfect section(s)") : "")}{(x.Globale() is { Length: > 0 } g ? ", " + g : "")}{(x.Decide is { Length: > 0 } c ? ", " + c : "")}, {Path.GetFileName(d)}/NOTES.md, {Tr("fichier", "file")} {x.Fichier}{(x.Anciens is { Count: > 0 } a ? Tr(", avant : ", ", formerly: ") + string.Join(", ", a) : "")}\n");
+            s.Append($"- {x.Change}{Tr(" :", ":")} {x.Notes?.Count ?? 0} note(s){(x.AUnBrouillon ? Tr(" et un brouillon", " and a draft") : "")}{(x.Parfaits is > 0 and var p ? Tr($", {p} passage(s) parfait(s)", $", {p} perfect section(s)") : "")}{(x.Globale() is { Length: > 0 } g ? ", " + g : "")}{(x.Decide is { Length: > 0 } c ? ", " + c : "")}{(x.Bilan is { De: not "", Vide: false } b ? Tr(", note copiée de ", ", rating copied from ") + b.De : "")}, {Path.GetFileName(d)}/NOTES.md, {Tr("fichier", "file")} {x.Fichier}{(x.Anciens is { Count: > 0 } a ? Tr(", avant : ", ", formerly: ") + string.Join(", ", a) : "")}\n");
         disque.Ecrire(Path.Combine(Notes, "INDEX.md"), Encoding.UTF8.GetBytes(s.ToString()));
     }
 

@@ -36,6 +36,10 @@ sealed class Bilan // le rendu entier
     public SortedDictionary<string, int>? Etoiles; // critère -> 1 à 5
     public int? Sur10; // versions 1.1 et 1.2
     public string Style = "", Raison = "", Decision = ""; // décision : garde, refuse, refait, ou rien
+    public string De = ""; // la note vient d'un autre rendu, celui-ci ; rien dès que la personne la retouche
+
+    public bool Vide => !(Etoiles?.Count > 0) && Sur10 == null && Style == "" && Raison.Trim() == "" && Decision == "";
+    public Bilan Copie(string de) => new() { Etoiles = Etoiles == null ? null : new(Etoiles, StringComparer.Ordinal), Sur10 = Sur10, Style = Style, Raison = Raison, Decision = Decision, De = de };
 }
 
 /// Les notes d'un rendu : notes.json, et le texte NOTES.md que lit Claude. En français, les deux sont ceux de la 1.5, à l'octet près. notes.json est le même dans les deux langues.
@@ -75,7 +79,7 @@ sealed class Rendu
         {
             Etoiles = g.Si("stars", e => new SortedDictionary<string, int>(e.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32()), StringComparer.Ordinal)),
             Sur10 = g.Si("score", v => (int?)v.GetInt32()), Style = g.Texte("style"), Raison = g.Texte("why"),
-            Decision = g.Texte("decision") is "garde" or "refuse" or "refait" ? g.Texte("decision") : ""
+            Decision = g.Texte("decision") is "garde" or "refuse" or "refait" ? g.Texte("decision") : "", De = g.Texte("from")
         })
     });
 
@@ -120,6 +124,7 @@ sealed class Rendu
                 if (g.Etoiles is { Count: > 0 } e) j.Cle("stars").Objet(() => { foreach (var (k, v) in e) j.Cle(k).Entier(v); });
                 if (g.Sur10 is { } n) j.Cle("score").Entier(n);
                 j.Cle("style").Texte(g.Style); j.Cle("why").Texte(g.Raison);
+                if (g.De != "") j.Cle("from").Texte(g.De);
             });
             j.Cle("updated").Texte(Change);
         }).Octets();
@@ -138,6 +143,10 @@ sealed class Rendu
 
     /// Ce que la personne a décidé du rendu entier, pour Claude ; vide si rien.
     public string Decide => Bilan?.Decision switch { "garde" => Tr("on garde", "keep"), "refuse" => Tr("on ne garde pas", "do not keep"), "refait" => Tr("on refait", "redo"), _ => "" };
+
+    /// Le choix et la moyenne, comme sur la vignette.
+    public string Bref => string.Join(" ", new[] { Bilan?.Decision switch { "garde" => Tr("Gardé", "Kept"), "refuse" => Tr("Pas gardé", "Not kept"), "refait" => Tr("À refaire", "Redo"), _ => "" },
+        Moyenne is { } m ? "★ " + Json.Nombre(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10).Replace('.', Francais ? ',' : '.') : "" }.Where(t => t != ""));
 
     /// La moyenne des critères notés, sur 5 ; rien si aucun ne l'est. Une note des versions 1.1 et 1.2, sur 10, est ramenée sur 5.
     public double? Moyenne => criteres.Select(c => Etoile(c.Cle)).Where(v => v > 0).ToList() is { Count: > 0 } l ? (double)l.Sum() / l.Count : Bilan?.Sur10 / 2.0;
@@ -205,7 +214,9 @@ sealed class Rendu
         string note = Globale(), raison = g.Raison.Trim();
         if (note == "" && raison == "" && Decide == "") return "";
         bool notes = criteres.Any(c => Etoile(c.Cle) > 0);
-        var etoiles = new StringBuilder(Decide == "" ? "" : Tr("- Décision : ", "- Decision: ") + Decide + (notes ? "\n" : "\n\n"));
+        var etoiles = new StringBuilder(g.De == "" ? "" : Tr($"- Note copiée de {g.De} : la personne a donné la même aux deux, ce n'est pas un second jugement.\n", $"- Rating copied from {g.De}: the person gave both the same one, it is not a second opinion.\n"));
+        if (Decide != "") etoiles.Append(Tr("- Décision : ", "- Decision: ") + Decide + "\n");
+        if (!notes && etoiles.Length > 0) etoiles.Append('\n');
         if (notes)
         {
             foreach (var (cle, nom, en) in criteres) etoiles.Append(Tr("- " + nom + " : ", "- " + en + ": ") + (Etoile(cle) is > 0 and var v ? v + Tr(" sur 5\n", " out of 5\n") : "n/a\n"));

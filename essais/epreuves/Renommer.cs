@@ -20,6 +20,16 @@ static partial class Program
         Fait("sur les vignettes : " + string.Join(" | ", vues));
         Vrai(vues[0].Contains("garde") && vues[0].Contains("★ 4") && vues[1].Contains("refuse") && vues[1].Contains("★ 2"), "le choix ou la note manque sur une vignette");
 
+        // la note de l'une se colle sur l'autre, après un oui puisqu'elle est déjà notée
+        app.Js(Carte(Video) + ".querySelector('.carte').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true})); $('menuCopier').click()");
+        app.Jusque("copiee", 10, "la note ne se copie pas");
+        app.Js(Carte(Autre) + ".querySelector('.carte').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true})); $('menuColler').click()");
+        app.Jusque("$('coller').open", 10, "coller sur une vidéo déjà notée ne demande rien");
+        Image("coller_demande");
+        app.Js("$('collerOui').click()");
+        app.Jusque(Carte(Autre) + ".querySelector('.avis').textContent.includes('★ 4')", 10, "la note collée n'est pas sur la vignette");
+        Fait("note de la première collée sur la deuxième, après la question");
+
         // le dossier s'ouvre dans l'Explorateur, la vidéo sélectionnée
         // Sur une machine qui vient de démarrer, la toute première demande ouvre le bon dossier sans rien y sélectionner ; toutes les suivantes sélectionnent,
         // même l'app ou l'Explorateur relancés (mesuré cinq fois). La première ne compte donc que pour l'ouverture.
