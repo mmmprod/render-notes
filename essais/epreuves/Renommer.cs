@@ -21,6 +21,10 @@ static partial class Program
         Vrai(vues[0].Contains("garde") && vues[0].Contains("★ 4") && vues[1].Contains("refuse") && vues[1].Contains("★ 2"), "le choix ou la note manque sur une vignette");
 
         // le dossier s'ouvre dans l'Explorateur, la vidéo sélectionnée
+        // La toute première fenêtre de l'Explorateur depuis l'allumage s'ouvre sans rien sélectionner, quel que soit l'appel ; les suivantes, si (mesuré, 12 s puis 0,3 s).
+        System.Diagnostics.Process.Start("explorer.exe", rendus);
+        Appli.Attendre(Machine.ExplorateurOuvert, 20, "l'Explorateur ne s'ouvre pas");
+        Thread.Sleep(2000);
         Machine.FermerExplorateurs();
         app.Devant();
         Cocher(Video);
