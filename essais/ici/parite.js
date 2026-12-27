@@ -21,7 +21,7 @@ async function jouer(nom, programme) {
     const debut = Date.now(), vu = await p.evaluate(`(${fs.readFileSync(__dirname + '/../scenario.js', 'utf8').replace(/^(\/\/.*\n)+/, '')})(${JSON.stringify(NOMS)})`)
     console.log(nom + ' : scénario joué en ' + Math.round((Date.now() - debut) / 1000) + ' s' + (erreurs.length ? ', erreurs de page : ' + erreurs.join(' | ') : ''))
     await p.screenshot({ path: travail + '/' + nom + '.png' })
-    if (nom === 'nouveau') { const v = await p.evaluate(() => $('version') ? $('version').textContent + ' | ' + document.title : 'rien'); if (v !== 'Version 2.9.1 | Render Notes 2.9.1') throw new Error('numéro de version pas visible : ' + v) }
+    if (nom === 'nouveau') { const v = await p.evaluate(() => $('version') ? $('version').textContent + ' | ' + document.title : 'rien'); if (v !== 'Version 2.9.2 | Render Notes 2.9.2') throw new Error('numéro de version pas visible : ' + v) }
     fs.rmSync(travail + '/' + nom, { recursive: true, force: true }); fs.cpSync(notes, travail + '/' + nom, { recursive: true })
     return vu
   } finally { await b.close(); srv.kill() }
