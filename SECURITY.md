@@ -5,7 +5,7 @@ Please report a vulnerability privately: **Security** tab, then **Report a vulne
 ## What the app can and cannot do
 
 - It runs in the Windows app sandbox (AppContainer) and declares no capability: no Internet, no local network, no broad file access. The release is not built if the package declares one.
-- It reaches its own private folder and the folders the person picked in the Windows dialog, nothing else.
+- It reaches its own private folder and the folders the person picked in the Windows dialog, nothing else. Its private folder holds the settings and one small picture per video, so the list comes back at once.
 - Its page is served by the app itself, without a port or a server. A content security policy forbids any outside resource, and any navigation elsewhere is cancelled.
 - Discarding goes through the Windows Recycle Bin. Deleting for good exists, one file at a time, after a warning.
 

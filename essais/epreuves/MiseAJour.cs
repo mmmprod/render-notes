@@ -49,6 +49,15 @@ static partial class Program
         Image("apres_mise_a_jour");
         Fait("les deux rendus notés, sur l'accueil : " + string.Join(" | ", vues));
         Vrai(vues.All(v => v.Contains('★')), "un rendu noté n'est plus sur l'accueil après la mise à jour");
+        app.Js("$('accueil').scrollTop=0");
+        app.Jusque("[...document.querySelectorAll('.vue')].slice(0,20).every(v=>v.querySelector('img[src^=\"/vignette/\"]')&&v.querySelector('.def'))", 90, "les images des vidéos ne sont pas gardées");
+        app.Relancer();
+        app.Js("if($('accueil').hidden) $('retour').click()");
+        app.Jusque("!$('accueil').hidden&&!liste&&document.querySelectorAll('.carte').length>20", 20, "la liste ne revient pas");
+        var gardees = app.Textes("const l=[...document.querySelectorAll('.vue')].slice(0,20), noires=[]; for(const v of l){ const m=v.querySelector('img[src^=\"/vignette/\"]'); if(!m) return ['une vidéo se rouvre']; await m.decode(); const c=document.createElement('canvas'), g=c.getContext('2d'); c.width=c.height=32; g.drawImage(m,0,0,32,32); if(!g.getImageData(0,0,32,32).data.some((x,i)=>i%4<3&&x>60)) noires.push('noire') } return [l.length+' images gardées',noires.length+' noires',l[0].querySelector('.def').textContent]");
+        Image("images_gardees");
+        Fait("app relancée, la liste : " + string.Join(", ", gardees));
+        Vrai(gardees.Count() == 3 && gardees.ElementAt(1) == "0 noires", "les images gardées ne servent pas");
     }
 
     static string Regle(string f)

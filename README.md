@@ -23,7 +23,7 @@ Free, open source, no account. Nothing leaves your PC.
 
 ![Two shots compared side by side, with the reasons ticked](docs/continuity.jpg)
 
-**Your taste, in stars.** Did it follow the prompt? Lighting, visual quality, environment, directing, acting, consistency and logic, physics. Rate what matters, skip the rest, get an overall mark. Over time, your notes say what you like.
+**Your taste, in stars.** Is it what you asked for? Lighting, visual quality, environment, directing, acting, consistency and logic, physics. Rate what matters, skip the rest, get an overall mark. Over time, your notes say what you like.
 
 **Keep, don't keep, redo.** One click per take. Back in the list, kept takes are outlined in green, rejected ones in red, the ones to redo in orange, each with its overall mark. Your assistant reads the same decision.
 

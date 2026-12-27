@@ -89,6 +89,7 @@ h1,h2{font-family:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;font-weight:
 .vue{position:relative}
 .carte.parti .vue>img{opacity:.45}
 .avis{position:absolute;left:7px;bottom:7px;padding:2px 10px 3px;border-radius:7px;background:#0b0b0be0;color:#fff;font-size:15px;font-weight:700;line-height:21px;text-shadow:none;box-shadow:0 1px 4px #000a}
+.def{position:absolute;right:7px;bottom:7px;padding:1px 7px 2px;border-radius:6px;background:#0b0b0bc4;color:#fff;font-size:12px;font-weight:600;line-height:17px;text-shadow:none}
 .avis i{font-style:normal;color:var(--gras)}
 :is(.garde,.refuse,.refait) .avis{background:var(--c);color:var(--e)}
 :is(.garde,.refuse,.refait) .avis i{color:inherit}
@@ -396,6 +397,21 @@ async function accueil(){
 }
 let haut=0, combien={video:24,image:24}, plis=null
 const CHOIX={garde:()=>tr('Gardé','Kept'),refuse:()=>tr('Pas gardé','Not kept'),refait:()=>tr('À refaire','Redo')} // la note et le choix, sur la vignette
+// D'après les vraies dimensions, à 5 % près : le grand ou le petit côté suffit, pour rester juste debout, carré ou très large.
+function definition(l,h){ const g=Math.max(l,h), p=Math.min(l,h); for(const [nom,grand,petit] of [['8K',7680,4320],['4K',3840,2160],['1440p',2560,1/0],['1080p',1920,1080],['720p',1280,720],['480p',854,480]]) if(g>=grand*.95||p>=petit*.95) return nom; return p+'p' }
+const marquer=(vue,l,h)=>{ let d=vue.querySelector('.def'); if(!d){ d=document.createElement('span'); d.className='def'; vue.append(d) } d.textContent=definition(l,h); d.title=l+' × '+h }
+// Dessinée une fois, une vidéo laisse la place à son image, que l'app garde : au retour, plus rien à rouvrir ni à décoder.
+async function figer(v,id){
+  try{
+    await new Promise(f=>v.seeking?v.addEventListener('seeked',f,{once:true}):f()); if(!v.videoWidth||!v.hasAttribute('src')) return
+    const c=document.createElement('canvas'), k=Math.min(1,640/v.videoWidth); c.width=Math.max(1,Math.round(v.videoWidth*k)); c.height=Math.max(1,Math.round(v.videoHeight*k)); const g=c.getContext('2d')
+    // Une vidéo peut se dire prête avant d'avoir livré son image : le dessin reste alors transparent, et noir une fois gardé.
+    for(let n=0;;n++){ g.drawImage(v,0,0,c.width,c.height); if(g.getImageData(c.width>>1,c.height>>1,1,1).data[3]===255) break; if(n===100||!v.hasAttribute('src')) return; await new Promise(f=>setTimeout(f,100)) }
+    await api('/api/vignette?id='+id+'&w='+v.videoWidth+'&h='+v.videoHeight,await jpg(c),true)
+    const m=document.createElement('img'); m.alt=''; m.dataset.de=v.dataset.de; m.src='/vignette/'+id; await m.decode(); if(!v.isConnected||!v.hasAttribute('src')) return
+    v.replaceWith(m); vider(v)
+  }catch(e){} // sans son image, la vidéo reste
+}
 // Au-delà des vingt-quatre premières, une vidéo ne se charge que quand on arrive dessus : des centaines de rendus notés ne pèsent rien.
 const tardives=new IntersectionObserver(l=>{ for(const {target:m,isIntersecting} of l) if(isIntersecting){ tardives.unobserve(m); m.src=m.dataset.src } },{root:$('accueil'),rootMargin:'300px'})
 // La liste se relit quand on revient sur la fenêtre : une vidéo téléchargée entre-temps y apparaît.
@@ -416,9 +432,9 @@ async function relire(){
     for(const it of r[k]){
       const parti=it.gone!==undefined, b=document.createElement('button'), c=document.createElement('div'); c.className='case'; c.dataset.id=it.id; b.className='carte'+(parti?' parti':'')+(it.seen?' vu':'')+(it.done?' fait':'')+(it.decision?' '+it.decision:''); b.title=it.dir+'\\'+it.name
       const v=document.createElement('span'); v.className='vue'
-      const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'&&!parti?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
-      if(deja); else if(parti){ m.alt=''; if(it.gone) m.src='/image/'+it.id+'/'+it.gone } else if(k==='video'){m.preload='metadata';m.muted=true;const src='/media/'+it.id+'#t=1'; if(g.childElementCount<24) m.src=src; else{ m.dataset.src=src; tardives.observe(m) }}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
-      v.append(m)
+      const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'&&!parti&&!it.thumb?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
+      if(deja); else if(parti){ m.alt=''; if(it.gone) m.src='/image/'+it.id+'/'+it.gone } else if(it.thumb){ m.alt=''; m.src='/vignette/'+it.id } else if(k==='video'){m.preload='metadata';m.muted=true;const src='/media/'+it.id+'#t=1'; if(g.childElementCount<24) m.src=src; else{ m.dataset.src=src; tardives.observe(m) } m.addEventListener('loadeddata',()=>{ marquer(v,m.videoWidth,m.videoHeight); figer(m,it.id) },{once:true})}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
+      v.append(m); if(k==='video'&&!parti&&(it.thumb||m.videoWidth)) marquer(v,...it.thumb?it.thumb.split('x').map(Number):[m.videoWidth,m.videoHeight])
       if(it.decision||it.mean){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(it.mean){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,it.mean.toLocaleString(PAYS)) } v.append(a) }
       const n=document.createElement('b'); n.textContent=it.name
       const s=document.createElement('small'); s.textContent=new Date(it.mod*1000).toLocaleString(PAYS,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', '+it.dir
@@ -458,7 +474,7 @@ function cocher(id,suite){ if(reponses&&reponses.etat==='part') return; finJeter
 function decocher(){ coches.clear(); derniere=null; decider() }
 function decider(){ tour++; reponses=null; peindre() }
 function peindre(){ const n=coches.size, etat=reponses&&reponses.etat, servent=reponses&&reponses.servent||new Map(), s=[...servent.keys()].filter(id=>coches.has(id)).length
-  for(const c of $('recents').querySelectorAll('.case')){ const id=c.dataset.id, p=coches.has(id); c.classList.toggle('prise',p); c.querySelector('.coche').setAttribute('aria-pressed',p); c.querySelector('.sert')?.remove()
+  for(const c of $('recents').querySelectorAll('.case')){ const id=c.dataset.id, p=coches.has(id); c.classList.toggle('prise',p); c.querySelector('.coche')?.setAttribute('aria-pressed',p); c.querySelector('.sert')?.remove()
     if(p&&servent.has(id)){ const d=document.createElement('p'); d.className='sert'; d.textContent=servent.get(id); c.append(d) } }
   $('accueil').classList.toggle('choix',n>0); $('choix').hidden=!n; if(!n) return
   const [dit,plus]=etat==='cherche'?[n>1?tr('Je regarde où elles servent…','Checking where they are used…'):tr('Je regarde où elle sert…','Checking where it is used…'),'']:etat==='part'?[tr('En route pour la Corbeille…','On the way to the Recycle Bin…'),'']
@@ -624,7 +640,7 @@ async function charger(q){
     r=await api('/api/open',{...q,win})
   }catch(e){toast(e.message,9000);if($('salle').hidden===false&&!cur)accueil();return}
   if(r.cancelled){ $('toast').hidden=true; if($('salle').hidden===false&&!cur) accueil(); return }
-  for(const m of document.querySelectorAll('#recents video,#recents img,#menage img')) vider(m) // la liste cachée ne garde rien : elle se refait au retour
+  for(const m of document.querySelectorAll('#recents [src^="/media/"],#menage img')) vider(m) // la liste cachée ne garde que ses petites images : elle revient aussitôt
   cur=r; $('accueil').hidden=$('menage').hidden=true; $('salle').hidden=false
   $('nom').textContent=r.name; $('nom').title=r.doc.file; document.title=r.name; $('infos').textContent=''
   $('toast').hidden=true; etat(''); cap=null; stroke=null; shown=0; want=null; busy=false; playing=false; off=saut=0; z=1; px=py=0
@@ -1058,7 +1074,7 @@ function rendre(tout=true){
   marqueIci(); bilan()
 }
 const STYLES=[['Animé, 3D peinte','Animated, painted 3D'],['Animé, 3D lisse','Animated, smooth 3D'],['Animé, dessin 2D','Animated, 2D drawing'],['Prise de vue réelle','Live action'],['Autre','Other']]
-const CRITERES=[['prompt','Suivi du prompt','Prompt adherence'],['lumiere','Lumière','Lighting'],['qualite','Qualité graphique','Visual quality'],['decor','Rendu du décor','Environment rendering'],['scene','Mise en scène','Directing'],['jeu','Jeu d\'acteur','Acting'],['coherence','Cohérence et logique','Consistency and logic'],['physique','Physique','Physics']] // les mêmes que dans Rendu.cs
+const CRITERES=[['prompt','Fidèle à ma demande','Matches my request'],['lumiere','Lumière','Lighting'],['qualite','Qualité graphique','Visual quality'],['decor','Rendu du décor','Environment rendering'],['scene','Mise en scène','Directing'],['jeu','Jeu d\'acteur','Acting'],['coherence','Cohérence et logique','Consistency and logic'],['physique','Physique','Physics']] // les mêmes que dans Rendu.cs
 for(const [k,en] of STYLES) $('genre').add(dire(new Option('',k),k,en))
 for(const [k,fr,en] of CRITERES){
   const l=document.createElement('div'); l.className='critere'; l.dataset.k=k; l.setAttribute('role','group'); dire(l,fr,en,'aria-label')

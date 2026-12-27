@@ -87,6 +87,7 @@ public sealed partial class Noyau
                 ("POST", "/api/open") => Ouvrir(d),
                 ("POST", "/api/save") => Enregistrer(d),
                 ("POST", "/api/image") => Image(d),
+                ("POST", "/api/vignette") => GarderVignette(d),
                 ("GET", "/api/index") => IndexDe(d),
                 ("GET", "/api/menage") => Menage(),
                 ("GET", "/api/menage/dossier") => Groupe(d),
@@ -98,6 +99,7 @@ public sealed partial class Noyau
                 ("POST", "/api/show") => OuvrirDossiers(d),
                 ("POST", "/api/rename") => Renommer(d),
                 ("GET", _) when morceaux is ["", "media", var id] => Media(d, id),
+                ("GET", _) when morceaux is ["", "vignette", var id] => Vignette(id),
                 ("GET", _) when morceaux is ["", "image", var id, var nom] => ImageDeNote(id, nom),
                 _ => throw new Refus(404, Tr("Demande inconnue.", "Unknown request."))
             };
@@ -353,6 +355,8 @@ public sealed partial class Noyau
     Reponse Recents(Demande d)
     {
         var tout = Trouver(out var coupe, out var comptes);
+        var pretes = disque.Lister(Vignettes).Where(e => e.Nom.Contains('_')).GroupBy(e => e.Nom[..e.Nom.IndexOf('_')]).ToDictionary(g => g.Key, g => g.First().Nom);
+        if (!coupe) RangerVignettes(tout, pretes);
         if (tout.Count > 0 && Interlocked.Exchange(ref prepare, 1) == 0) Task.Run(Preparer);
         return Json(j =>
         {
@@ -367,6 +371,7 @@ public sealed partial class Noyau
                     j.Cle("size").Entier(e.Taille); j.Cle("mod").Entier(e.Modifie); j.Cle("notes").Entier(c?.Notes?.Count ?? 0); j.Cle("seen").Oui(vu); j.Cle("done").Oui(c?.Traite == true);
                     if (c?.Moyenne is { } m) j.Cle("mean").Reel(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10); // même arrondi que dans NOTES.md
                     if (c?.Bilan is { Decision: not "" } g) j.Cle("decision").Texte(g.Decision);
+                    if (pretes.GetValueOrDefault(CleVignette(e)) is { } image) { lock (verrou) vignettes[id] = image; j.Cle("thumb").Texte(image[(image.IndexOf('_') + 1)..^4]); }
                     if (e.Notes is { } chez)
                     {
                         lock (verrou) dossiers[id] = chez;
@@ -377,6 +382,47 @@ public sealed partial class Noyau
             j.Cle("rated").Objet(() => { foreach (var g in tout.Where(e => comptes.GetValueOrDefault(e.Cle)?.Traite == true).GroupBy(e => e.Genre)) j.Cle(g.Key).Entier(g.Count()); });
             j.Cle("cut").Oui(coupe);
         });
+    }
+
+    // ---------- vignettes ----------
+
+    // Redessiner vingt-quatre vidéos à chaque retour à la liste demandait de toutes les rouvrir et décoder : dix secondes si elles sont lourdes.
+    // L'app garde donc une image de chacune, chez elle, jamais dans les dossiers de la personne.
+    readonly Dictionary<string, string> vignettes = []; // identifiant -> image gardée
+    string Vignettes => Path.Combine(Path.GetDirectoryName(reglages)!, "vignettes");
+
+    /// Le fichier change, son image aussi : son chemin, sa taille et sa date font le début du nom ; les dimensions de la vidéo, la fin.
+    static string CleVignette(Element e) => Identifiant(e.Chemin + "|" + e.Taille + "|" + e.Modifie);
+
+    Reponse GarderVignette(Demande d)
+    {
+        if (d.Corps is not [0xFF, 0xD8, _, _, ..] || d.Corps.Length > 1 << 20) throw new Refus(400, Tr("Image illisible.", "Unreadable image."));
+        if (!int.TryParse(Arg(d, "w"), out var large) || !int.TryParse(Arg(d, "h"), out var haut) || large < 1 || haut < 1) throw new Refus(400, Tr("Image illisible.", "Unreadable image."));
+        string id = Arg(d, "id"), fichier;
+        lock (verrou) fichier = medias.GetValueOrDefault(id) ?? throw new Refus(404, Tr("Fichier inconnu.", "Unknown file."));
+        if (disque.Voir(fichier) is not { Dossier: false } vu) throw new Refus(404, Tr("Fichier introuvable.", "File not found."));
+        var nom = $"{CleVignette(new(Path.GetFileName(fichier), Path.GetDirectoryName(fichier)!, "", vu.Taille, Secondes(vu.Modifie)))}_{large}x{haut}.jpg";
+        disque.CreerDossier(Vignettes);
+        disque.Ecrire(Path.Combine(Vignettes, nom), d.Corps);
+        lock (verrou) vignettes[id] = nom;
+        return Fait(() => { });
+    }
+
+    Reponse Vignette(string id)
+    {
+        string? nom;
+        lock (verrou) nom = vignettes.GetValueOrDefault(id);
+        try { return nom == null ? throw new FileNotFoundException() : new(200, "image/jpeg", Contenu(Path.Combine(Vignettes, nom))); }
+        catch (FileNotFoundException) { throw new Refus(404, Tr("Image inconnue.", "Unknown image.")); }
+    }
+
+    /// Les images des fichiers partis ou changés s'en vont.
+    void RangerVignettes(List<Element> tout, Dictionary<string, string> pretes)
+    {
+        if (pretes.Count == 0) return;
+        var utiles = tout.Select(CleVignette).ToHashSet();
+        foreach (var (cle, nom) in pretes.Where(p => !utiles.Contains(p.Key)).ToList())
+            try { disque.Effacer(Path.Combine(Vignettes, nom)); pretes.Remove(cle); } catch (IOException) { } // elle partira une autre fois
     }
 
     // ---------- ouvrir un rendu ----------

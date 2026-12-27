@@ -58,9 +58,9 @@ async function lancer(programme, plus) {
 async function jouer(nom, programme) {
   preparer()
   const vu = []
-  const NEUF = ['done', 'noted', 'files', 'last', 'mean'] // ce que l'app dit en plus depuis la 1.5
+  const NEUF = ['done', 'noted', 'files', 'last', 'mean', 'rated', 'thumb'] // ce que l'app dit en plus depuis la 1.5
   const ranger = v => Array.isArray(v) ? v.map(ranger) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter(k => nom === 'temoin' || !NEUF.includes(k)).sort().map(k => [k, k === 'mod' && v[k] > maintenant - 60 ? 'à l\'instant' : ranger(v[k])])) : v
-  const dit = (quoi, v) => { v = ranger(v); vu.push([quoi, JSON.stringify(v, null, 1).replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Suivi du prompt|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')]); return v }
+  const dit = (quoi, v) => { v = ranger(v); vu.push([quoi, JSON.stringify(v, null, 1).replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, 'DATE').replace(/La vidéo ou l'image n'est plus à sa place : (.*?)\. Tes notes sont gardées dans [^"]*/g, 'Fichier introuvable : $1').replace(/Qualité graphique|Cohérence et logique|- (?:Fidèle à ma demande|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')]); return v }
   let { api, arret } = await lancer(programme, { ANNOTER_PICK: dehors, ANNOTER_BIN: corbeille })
   try {
     const reglages = async q => { const r = await api('/api/settings', q); delete r.chosen; return r }
@@ -119,7 +119,7 @@ async function jouer(nom, programme) {
 
 const fichiers = (d, r = '') => fs.readdirSync(d + r, { withFileTypes: true }).flatMap(e => e.isDirectory() ? [r + '/' + e.name + '/', ...fichiers(d, r + '/' + e.name)] : [r + '/' + e.name]).sort()
 const lire = f => { const b = fs.readFileSync(f); if (f.endsWith('INDEX.md')) return b.toString().replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, 'DATE').split('\n').sort().join('\n') // dans la même seconde, l'ordre n'est pas dit
-  return /\.(json|md)$/.test(f) ? b.toString().replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Suivi du prompt|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '') : b.toString('latin1') }
+  return /\.(json|md)$/.test(f) ? b.toString().replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Fidèle à ma demande|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '') : b.toString('latin1') }
 const ecart = (x, y) => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return '\n    1.5  …' + x.slice(Math.max(0, i - 200), i + 160).replace(/\n */g, ' ') + '\n    app  …' + y.slice(Math.max(0, i - 200), i + 160).replace(/\n */g, ' ') }
 
 // Le disque se remplit au mauvais moment : rien de perdu, rien de changé, aucun reste.

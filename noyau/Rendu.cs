@@ -51,7 +51,7 @@ sealed class Rendu
     public Bilan? Bilan;
 
     // Les mêmes critères, dans le même ordre, sont dans ecran/index.html.
-    static readonly (string Cle, string Nom, string Anglais)[] criteres = [("prompt", "Suivi du prompt", "Prompt adherence"), ("lumiere", "Lumière", "Lighting"), ("qualite", "Qualité graphique", "Visual quality"), ("decor", "Rendu du décor", "Environment rendering"), ("scene", "Mise en scène", "Directing"),
+    static readonly (string Cle, string Nom, string Anglais)[] criteres = [("prompt", "Fidèle à ma demande", "Matches my request"), ("lumiere", "Lumière", "Lighting"), ("qualite", "Qualité graphique", "Visual quality"), ("decor", "Rendu du décor", "Environment rendering"), ("scene", "Mise en scène", "Directing"),
         ("jeu", "Jeu d'acteur", "Acting"), ("coherence", "Cohérence et logique", "Consistency and logic"), ("physique", "Physique", "Physics")];
 
     // Ce que la page range en français dans notes.json : l'avis, ce qui cloche dans un raccord, le style.

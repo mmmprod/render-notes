@@ -33,7 +33,7 @@ const partie = async part => {
       if (part !== 'liste') dit(endormie, quoi + ' : endormie, l\'écran garde la même image, sans éclair noir au retour')
       dit(bon, quoi + ' : vingt allers-retours, mêmes valeurs et même écran, ' + Math.round((Date.now() - t0) / 1000) + ' s' + mieux); return vide
     }
-    await p.waitForSelector('.carte'); await pause(1500)
+    await p.waitForSelector('.carte'); await p.waitForFunction(() => [...document.querySelectorAll('#recents .vue>*')].every(m => m.tagName === 'IMG' ? m.complete : m.tagName !== 'VIDEO'), null, { timeout: 30000 }); await pause(500) // toutes les vignettes sont dessinées
     if (part === 'liste') {
     await p.evaluate(() => $('accueil').scrollTop = 260)
     dit(await vingt('liste défilée') === 0, 'liste réduite : aucun média chargé')

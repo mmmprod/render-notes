@@ -23,7 +23,7 @@ Gratuit, code ouvert, sans compte. Rien ne sort de ton PC.
 
 ![Deux plans comparés côte à côte, avec les raisons cochées](docs/continuity.jpg)
 
-**Ton goût, en étoiles.** Le prompt est-il suivi ? Lumière, qualité graphique, rendu du décor, mise en scène, jeu d'acteur, cohérence et logique, physique. Note ce qui compte, laisse le reste, tu as une note globale. Avec le temps, tes notes disent ce que tu aimes.
+**Ton goût, en étoiles.** Est-ce bien ce que tu avais demandé ? Lumière, qualité graphique, rendu du décor, mise en scène, jeu d'acteur, cohérence et logique, physique. Note ce qui compte, laisse le reste, tu as une note globale. Avec le temps, tes notes disent ce que tu aimes.
 
 **On garde, on garde pas, on refait.** Un clic par prise. De retour à la liste, les prises gardées sont cerclées de vert, les refusées de rouge, celles à refaire d'orange, chacune avec sa note globale. Ton assistant lit la même décision.
 
