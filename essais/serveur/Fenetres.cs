@@ -8,6 +8,6 @@ sealed class Fenetres(string? dossiers, string? fichier) : IFenetres
     public Choisi? Fichier() => string.IsNullOrEmpty(fichier) ? null : new(fichier, new FileInfo(fichier).Length, () => File.OpenRead(fichier));
     public Choisi? Depose() => Fichier();
     public void Garder(IReadOnlyList<string> dossiers) { }
-    public void Montrer(string dossier) { }
+    public void Montrer(string dossier, IReadOnlyList<string> fichiers) => Console.WriteLine(string.Join(" | ", ["MONTRER " + dossier, .. fichiers.Select(Path.GetFileName)]));
     public void MontrerCorbeille() { }
 }

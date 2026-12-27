@@ -6,7 +6,7 @@
 <style>
 /* Une console de montage : châssis en métal gris, touches usinées, moniteur, afficheur. Gris neutres sans dominante partout,
    l'entourage ne doit pas fausser le jugement des couleurs. Le violet (dégradé #ae56e8, #8631c6, #651ea0, clair #da8cff) est réservé aux boutons forts et aux notes. La lumière vient d'en haut. */
-:root{--panneau:#484848;--creux:#171717;--trait:#5e5e5e;--texte:#f3f3f3;--sourd:#c4c4c4;--gras:#da8cff;--alerte:#e0121a;--rouge:linear-gradient(155deg,#f5332f,#d60f17 45%,#9d060d);--fait:#7ccf8a;
+:root{--panneau:#484848;--creux:#171717;--trait:#5e5e5e;--texte:#f3f3f3;--sourd:#c4c4c4;--gras:#da8cff;--alerte:#e0121a;--rouge:linear-gradient(155deg,#f5332f,#d60f17 45%,#9d060d);--fait:#dcdcdc;--garde:#35c05c;--refuse:#e0121a;--refait:#f5901e;
 --metal:url("data:image/png;base64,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");
 --touche:linear-gradient(#5d5d5d,#4a4a4a 45%,#3e3e3e);--touche2:linear-gradient(#696969,#555 45%,#474747);
 --relief:inset 0 1px 0 #ffffff38,inset 1px 0 0 #ffffff12,inset 0 -2px 2px #00000040,0 0 0 1px #161616,0 2px 2px #0009,0 4px 7px #0006,0 9px 16px #0003;
@@ -82,7 +82,15 @@ h1,h2{font-family:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;font-weight:
 .carte:hover{background:linear-gradient(#606060,#4d4d4d 30%,#424242)}
 .carte .vue{display:block;flex:none;aspect-ratio:16/9;background:#0e0e0e;border-radius:5px;overflow:hidden;box-shadow:0 0 0 2px #1a1a1a,0 1px 0 3px #ffffff1c}
 .carte.vu .vue{box-shadow:0 0 0 3px var(--gras),0 0 12px 2px #da8cff40}
-.carte.fait .vue{box-shadow:0 0 0 3px var(--fait),0 0 12px 2px #7ccf8a4d}
+.carte.fait .vue{box-shadow:0 0 0 3px var(--fait)}
+/* Le choix se voit de loin : cadre épais et étiquette pleine, vert, rouge ou orange. Sans choix, rien de coloré que l'étoile. */
+.carte:is(.garde,.refuse,.refait) .vue{box-shadow:0 0 0 5px var(--c),0 0 16px 4px color-mix(in srgb,var(--c) 45%,transparent)}
+.garde{--c:var(--garde);--e:#06230f}.refuse{--c:var(--refuse);--e:#fff}.refait{--c:var(--refait);--e:#2b1500}
+.vue{position:relative}
+.avis{position:absolute;left:7px;bottom:7px;padding:2px 10px 3px;border-radius:7px;background:#0b0b0be0;color:#fff;font-size:15px;font-weight:700;line-height:21px;text-shadow:none;box-shadow:0 1px 4px #000a}
+.avis i{font-style:normal;color:var(--gras)}
+:is(.garde,.refuse,.refait) .avis{background:var(--c);color:var(--e)}
+:is(.garde,.refuse,.refait) .avis i{color:inherit}
 .lot{background:linear-gradient(#545454,#434343 30%,#3a3a3a);box-shadow:var(--plaque);border-radius:10px;padding:12px;min-width:0}
 .lot .trois{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;height:92px;margin-bottom:8px}
 .lot img{width:100%;height:100%;object-fit:cover;border-radius:4px;background:var(--creux);min-height:0}
@@ -101,6 +109,14 @@ dialog p{color:var(--sourd);margin:0 0 10px}
 #effacer b{display:block;margin-bottom:10px;overflow-wrap:anywhere}
 #effacer .sur{color:#fff;background:#a80c12;border-radius:7px;padding:8px 12px}
 #effacer .rang,#reglages .fin{margin-top:22px;justify-content:flex-end}
+#renommer .rang{margin-top:18px;justify-content:flex-end}
+#renommer .rang .fort{margin-left:0}
+#nouveauNom{flex:1;min-width:0;font:inherit;color:inherit;background:none;border:0;outline:0;padding:6px 0}
+#renommer .chemin:focus-within{box-shadow:var(--puits),0 0 0 2px var(--gras)}
+#renommer .chemin b{color:var(--sourd);font-weight:400;padding-right:8px}
+#renommerDit:not(:empty){color:#fff;background:#a80c12;border-radius:7px;padding:8px 12px}
+#renommerDit:empty,#renommerOu:empty{display:none}
+#renommerOu{color:var(--texte)}
 #menu{position:fixed;z-index:5;background:linear-gradient(#525252,#424242);border-radius:9px;padding:5px;box-shadow:var(--plaque)}
 #menu button{display:block;width:100%;text-align:left;background:none;box-shadow:none;padding:8px 16px}
 #menu button:hover,#menu button:focus-visible{background:var(--rouge);color:#fff}
@@ -183,6 +199,11 @@ textarea::placeholder{color:#a8a8a8}
 #globale{font-size:17px;white-space:nowrap}
 #globale .barre{font-size:19px;letter-spacing:1px;margin-right:6px;color:transparent;text-shadow:none;background:linear-gradient(90deg,var(--gras) var(--p),#262626 var(--p));background-clip:text;-webkit-background-clip:text}
 #etoiles{margin-top:8px}
+#decision{gap:6px;margin-top:10px;flex-wrap:nowrap}
+#decision button{flex:1;padding:8px 4px}
+#decision button::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;background:var(--c);box-shadow:0 0 0 1px #111}
+#decision button[aria-pressed=true]{background:var(--c);color:var(--e);font-weight:700;text-shadow:none}
+#decision button[aria-pressed=true]::before{background:var(--e)}
 /* Fenêtre basse : tout le panneau défile, la saisie reste en haut. */
 @media(max-height:900px){#cote{overflow:auto}#liste{flex:1 0 auto;overflow:visible}#saisie{position:sticky;top:0;z-index:1;background:#464646}}
 .critere{display:flex;align-items:center;color:var(--sourd)}
@@ -233,7 +254,7 @@ textarea::placeholder{color:#a8a8a8}
     <p id="garde"></p>
     <p data-en="You can also drop a video here. The app keeps a copy with your notes, the original stays where it is.">Tu peux aussi glisser une vidéo ici. L'app en range une copie avec tes notes, l'originale ne bouge pas.</p></header>
   <div id="recents"><p data-en="Looking for your latest renders…">Recherche de tes derniers rendus…</p></div>
-  <div id="choix" class="rang" hidden><p role="status"><b></b><small></small></p><button id="choixNon"></button><button id="choixOui"></button><button id="choixSauf" class="oui"></button></div>
+  <div id="choix" class="rang" hidden><p role="status"><b></b><small></small></p><button id="choixOu" title="Ouvrir le dossier dans l'Explorateur, la prise sélectionnée" data-en-title="Open the folder in File Explorer, with the take selected" data-en="Open folder">Ouvrir le dossier</button><button id="choixNom" data-en="Rename">Renommer</button><button id="choixNon"></button><button id="choixOui"></button><button id="choixSauf" class="oui"></button></div>
 </main>
 
 <main id="menage" hidden>
@@ -268,6 +289,17 @@ textarea::placeholder{color:#a8a8a8}
   <div id="effacerFichiers"></div>
   <p class="sur" data-en="This is permanent: it skips the Recycle Bin, and you will not be able to undo it.">C'est définitif : ça ne passe pas par la Corbeille, tu ne pourras pas revenir en arrière.</p>
   <div class="rang"><button id="effacerNon" autofocus data-en="Cancel">Annuler</button><button id="effacerOui" data-en="Delete for good">Effacer pour de bon</button></div>
+</dialog>
+
+<dialog id="renommer" aria-labelledby="renommerTitre">
+  <h2 id="renommerTitre" data-en="Rename">Renommer</h2>
+  <form method="dialog">
+    <div class="chemin"><input id="nouveauNom" autocomplete="off" spellcheck="false" aria-label="Nouveau nom" data-en-aria-label="New name"><b id="extension"></b></div>
+    <p id="renommerDit" role="alert"></p>
+    <p data-en="Your notes, stars and choice go with it. The old name stays written in the notes, so Claude can find it.">Tes notes, tes étoiles et ton choix suivent. L'ancien nom reste écrit dans les notes, pour que Claude s'y retrouve.</p>
+    <p id="renommerOu" role="status"></p>
+    <div class="rang"><button type="button" id="renommerNon" data-en="Cancel">Annuler</button><button class="fort" id="renommerOui" data-en="Rename">Renommer</button></div>
+  </form>
 </dialog>
 
 <main id="salle" hidden>
@@ -307,6 +339,7 @@ textarea::placeholder{color:#a8a8a8}
     <div id="liste"></div>
     <div id="bilan">
       <div class="rang"><h2 data-en="The whole render">Le rendu entier</h2><span id="globale" class="chiffres" role="status"></span></div>
+      <div class="rang" id="decision" role="group" aria-label="Ce que tu décides" data-en-aria-label="Your decision"><button class="garde" data-en="Keep">On garde</button><button class="refuse" data-en="Don't keep">On garde pas</button><button class="refait" data-en="Redo">On refait</button></div>
       <div id="etoiles"></div>
       <p id="na" hidden data-en="n/a: not rated, not counted in the average.">n/a : pas noté, ne compte pas dans la moyenne.</p>
       <select id="genre" aria-label="Style du rendu" data-en-aria-label="Style of the render"><option value="">Style</option></select>
@@ -361,6 +394,7 @@ async function accueil(){
   vus=''; await lister(); $('accueil').scrollTop=haut
 }
 let haut=0, combien={video:24,image:24}, plis=null
+const CHOIX={garde:()=>tr('Gardé','Kept'),refuse:()=>tr('Pas gardé','Not kept'),refait:()=>tr('À refaire','Redo')} // la note et le choix, sur la vignette
 // La liste se relit quand on revient sur la fenêtre : une vidéo téléchargée entre-temps y apparaît.
 let vus='', liste=null, encore=false
 // Demandée pendant qu'elle se lit déjà, elle se relit après : un dossier ajouté à ce moment-là se montre quand même.
@@ -377,11 +411,12 @@ async function relire(){
     const pli=()=>{ t.setAttribute('aria-expanded',!plis[k]); g.hidden=!!plis[k]; voir.hidden=!!plis[k]||r.total[k]<=r[k].length }; pli()
     t.onclick=()=>{ plis[k]=!plis[k]; pli(); api('/api/settings',{folded:{[k]:plis[k]}}).catch(e=>toast(e.message)) }
     for(const it of r[k]){
-      const b=document.createElement('button'), c=document.createElement('div'); c.className='case'; c.dataset.id=it.id; b.className='carte'+(it.seen?' vu':'')+(it.done?' fait':''); b.title=it.dir+'\\'+it.name
+      const b=document.createElement('button'), c=document.createElement('div'); c.className='case'; c.dataset.id=it.id; b.className='carte'+(it.seen?' vu':'')+(it.done?' fait':'')+(it.decision?' '+it.decision:''); b.title=it.dir+'\\'+it.name
       const v=document.createElement('span'); v.className='vue'
       const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
       if(deja); else if(k==='video'){m.preload='metadata';m.muted=true;m.src='/media/'+it.id+'#t=1'}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
       v.append(m)
+      if(it.decision||it.stars){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(it.stars){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,it.stars.toLocaleString(PAYS)) } v.append(a) }
       const n=document.createElement('b'); n.textContent=it.name
       const s=document.createElement('small'); s.textContent=new Date(it.mod*1000).toLocaleString(PAYS,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', '+it.dir
       b.append(v,n,s)
@@ -427,6 +462,7 @@ function peindre(){ const n=coches.size, etat=reponses&&reponses.etat, servent=r
       (s?tr('C\'est écrit sur l\'image. ','The reason is on the image. '):'')+(reponses.partiel?tr('Je n\'ai pas pu lire tous tes textes.','I could not read all your texts.'):'')]
     :[prises(n)+(n>1?tr(' cochées',' selected'):tr(' cochée',' selected')),tr('Clique les autres. Maj + clic prend toutes celles entre les deux.','Click the others. Shift + click takes all the ones in between.')]
   $('choix').querySelector('b').textContent=dit; $('choix').querySelector('small').textContent=plus
+  $('choixOu').hidden=!!etat; $('choixNom').hidden=!!etat||n>1
   $('choixNon').textContent=etat?tr('Annuler','Cancel'):tr('Tout décocher','Clear selection'); $('choixNon').disabled=etat==='part'
   $('choixSauf').hidden=!(etat==='demande'&&s&&s<n); $('choixOui').classList.toggle('oui',$('choixSauf').hidden); $('choixSauf').textContent=n-s>1?tr('Jeter seulement les '+(n-s)+' autres','Discard only the other '+(n-s)):tr('Jeter seulement l\'autre','Discard only the other one')
   $('choixOui').hidden=!!etat&&etat!=='demande'; $('choixOui').textContent=etat&&n>1?tr('Jeter les ','Discard all ')+n:tr('Jeter ','Discard ')+prises(n) }
@@ -447,6 +483,17 @@ $('choixSauf').onclick=()=>lu()&&partir([...coches].filter(id=>!reponses.servent
 async function partir(ids){ const files=[...new Set(ids.flatMap(id=>reponses.lues.get(id).files.map(f=>f.id)))]; tour++; reponses.etat='part'; peindre()
   try{ const r=await api('/api/throw',{ids:files}); toast(r.error?(r.gone?r.gone+tr(' sur ',' of ')+r.asked+tr(' à la Corbeille. ',' in the Recycle Bin. '):'')+r.error:prises(ids.length)+tr(' à la Corbeille.',' in the Recycle Bin.'),r.error?12000:5000); for(const id of ids) coches.delete(id) }catch(e){ toast(e.message,12000) }
   decider(); vus=''; lister() }
+
+$('choixOu').onclick=()=>api('/api/show',{ids:[...coches]}).catch(e=>toast(e.message,9000))
+// Renommer : les notes suivent ; seuls les textes de la personne qui citent l'ancien nom sont à reprendre, l'app le dit avant.
+$('choixNom').onclick=()=>{ const id=[...coches][0], nom=$('recents').querySelector('.case[data-id="'+id+'"] .carte b').textContent, i=nom.lastIndexOf('.'), D=$('renommer'), champ=$('nouveauNom')
+  D.dataset.id=id; champ.value=nom.slice(0,i); $('extension').textContent=nom.slice(i); $('renommerDit').textContent=$('renommerOu').textContent=''; $('renommerOui').disabled=false; D.showModal(); champ.focus(); champ.select()
+  servir(id).then(u=>{ const l=u.reasons.slice(u.noted?1:0); if(D.open&&D.dataset.id===id&&l.length) $('renommerOu').textContent=tr('Attention : ce fichier ','Careful with this file: ')+l.join(', ')+tr('. Il faudra y écrire le nouveau nom.','. You will need to write the new name there.') },()=>{}) }
+$('nouveauNom').oninput=()=>{ $('renommerDit').textContent='' }
+$('renommerNon').onclick=()=>$('renommer').close()
+$('renommer').querySelector('form').onsubmit=async e=>{ e.preventDefault(); const D=$('renommer'), id=D.dataset.id, oui=$('renommerOui'); if(oui.disabled) return; oui.disabled=true; $('renommerDit').textContent=''
+  try{ const r=await api('/api/rename',{id,name:$('nouveauNom').value}); coches.delete(id); decider(); D.close(); vus=''; lister(); toast(tr('Renommé, ses notes ont suivi.','Renamed, its notes followed.')) }catch(x){ $('renommerDit').textContent=x.message; $('nouveauNom').focus() }
+  oui.disabled=false }
 
 // Jeter un fichier depuis la liste : l'app dit d'abord où il sert, sur l'image même. Plusieurs questions peuvent attendre ensemble.
 function poubelle(it,c){ const b=document.createElement('button'); b.className='jeter'; b.textContent=tr('Jeter','Discard')
@@ -1018,11 +1065,13 @@ function bilan(){ const g=cur.doc.grade||{style:'',why:''}, e=g.stars||{}, v=Obj
   for(const l of $('etoiles').children) [...l.querySelectorAll('button')].forEach((b,i)=>{ b.classList.toggle('oui',i<(e[l.dataset.k]||0)); b.setAttribute('aria-pressed',e[l.dataset.k]===i+1) })
   for(const l of $('etoiles').children) l.lastChild.textContent=e[l.dataset.k]?'':'n/a'
   $('na').hidden=v.length===CRITERES.length
+  for(const b of $('decision').children) b.setAttribute('aria-pressed',b.className===g.decision)
   const G=$('globale'); G.textContent=''
   if(v.length){ const m=v.reduce((a,b)=>a+b,0)/v.length, s=document.createElement('span'); s.className='barre'; s.textContent='★★★★★'; s.setAttribute('aria-hidden','true'); s.style.setProperty('--p',m*20+'%'); G.append(s,(+m.toFixed(1)).toLocaleString(PAYS)+tr(' sur 5',' out of 5')) }
   else if(g.score!=null) G.textContent=g.score+tr(' sur 10',' out of 10')
   $('genre').value=g.style; if($('raison').value!==g.why) $('raison').value=g.why }
 for(const k of ['genre','raison']) $(k).oninput=e=>{ if(!cur) return; if(e.target.tagName==='SELECT'&&!e.target.matches(':focus-visible')) e.target.blur(); if(playing) pause(); const g=bilanDe(); g.style=$('genre').value; g.why=$('raison').value; save() }
+for(const b of $('decision').children) b.onclick=()=>{ if(!cur) return; const g=bilanDe(); if(g.decision===b.className) delete g.decision; else g.decision=b.className; b.blur(); bilan(); save() } // recliquer l'enlève
 function marqueIci(){ for(const c of document.querySelectorAll('.note')) c.classList.toggle('ici',isVideo()&&+c.dataset.f===ici()) }
 
 /* ---------- enregistrement ---------- */

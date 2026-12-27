@@ -93,7 +93,9 @@ public sealed partial class Noyau
                 ("POST", "/api/usage") => Usages(d),
                 ("POST", "/api/throw") => Jeter(d),
                 ("POST", "/api/bin") => Fait(fenetres.MontrerCorbeille),
-                ("POST", "/api/reveal") => Fait(() => fenetres.Montrer(AMontrer(d))),
+                ("POST", "/api/reveal") => Fait(() => fenetres.Montrer(AMontrer(d), [])),
+                ("POST", "/api/show") => OuvrirDossiers(d),
+                ("POST", "/api/rename") => Renommer(d),
                 ("GET", _) when morceaux is ["", "media", var id] => Media(d, id),
                 ("GET", _) when morceaux is ["", "image", var id, var nom] => ImageDeNote(id, nom),
                 _ => throw new Refus(404, Tr("Demande inconnue.", "Unknown request."))
@@ -294,7 +296,7 @@ public sealed partial class Noyau
     }
 
     /// Les rendus de l'accueil, du plus récent au plus ancien, et le nombre de notes de chacun.
-    List<Element> Trouver(out bool coupe, out Dictionary<string, (int Notes, bool Traite)> comptes)
+    List<Element> Trouver(out bool coupe, out Dictionary<string, Rendu> comptes)
     {
         string? n;
         lock (verrou) n = notes;
@@ -305,7 +307,7 @@ public sealed partial class Noyau
             foreach (var (dossier, r) in Rendus(n))
             {
                 var nom = Path.GetFileName(r.Fichier);
-                comptes[nom + r.Taille] = (r.Notes?.Count ?? 0, r.Traite);
+                comptes[nom + r.Taille] = r;
                 if (Path.GetDirectoryName(r.Fichier) != dossier) continue;
                 ranges.Add(nom + r.Taille);
                 if (disque.Voir(r.Fichier) is { Taille: > 0 } e) l.Add(new(nom, dossier, Genres.De(nom), e.Taille, Secondes(e.Modifie)));
@@ -339,7 +341,9 @@ public sealed partial class Noyau
                     bool ouvert = comptes.TryGetValue(e.Cle, out var c), vu;
                     lock (verrou) vu = ouvert || vus.ContainsKey(e.Cle);
                     j.Cle("id").Texte(Inscrire(e.Chemin)); j.Cle("name").Texte(e.Nom); j.Cle("dir").Texte(Court(e.Dossier)); j.Cle("kind").Texte(genre);
-                    j.Cle("size").Entier(e.Taille); j.Cle("mod").Entier(e.Modifie); j.Cle("notes").Entier(c.Notes); j.Cle("seen").Oui(vu); j.Cle("done").Oui(c.Traite);
+                    j.Cle("size").Entier(e.Taille); j.Cle("mod").Entier(e.Modifie); j.Cle("notes").Entier(c?.Notes?.Count ?? 0); j.Cle("seen").Oui(vu); j.Cle("done").Oui(c?.Traite == true);
+                    if (c?.Moyenne is { } m) j.Cle("stars").Reel(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10); // même arrondi que dans NOTES.md
+                    if (c?.Bilan is { Decision: not "" } g) j.Cle("decision").Texte(g.Decision);
                 }));
             j.Cle("total").Objet(() => { foreach (var g in tout.GroupBy(e => e.Genre)) j.Cle(g.Key).Entier(g.Count()); });
             j.Cle("cut").Oui(coupe);
@@ -351,15 +355,16 @@ public sealed partial class Noyau
     /// Retrouve ou choisit le dossier de notes d'un fichier : un dossier par fichier (nom et taille).
     (string Dossier, Rendu Rendu) DossierDe(string fichier, long taille)
     {
-        var nom = Path.GetFileNameWithoutExtension(fichier).TrimEnd('.', ' ');
-        var lettres = nom.EnumerateRunes().ToArray();
-        if (lettres.Length > 80) nom = string.Concat(lettres.Take(80)).TrimEnd('.', ' ');
-        if (nom == "") nom = "rendu";
-        for (int i = 1; ; i++)
+        foreach (var d in Places(fichier))
         {
-            var d = Path.Combine(Notes, i == 1 ? nom : nom + "_" + i);
             Rendu r;
             try { r = Rendu.Lire(Contenu(Path.Combine(d, "notes.json"))); }
+            catch (FileNotFoundException) when (Rendus(Notes).FirstOrDefault(x => x.Rendu.Taille == taille && Path.GetFileName(x.Rendu.Fichier) == Path.GetFileName(fichier)) is { Dossier: not null } x)
+            {
+                (var ailleurs, r) = x; // un autre rendu du même nom a été renommé depuis : la place d'avant est vide, les notes sont plus loin
+                if (Path.GetDirectoryName(r.Fichier) != ailleurs || disque.Voir(r.Fichier)?.Taille != taille) r.Fichier = fichier;
+                return x;
+            }
             catch (FileNotFoundException) { return (d, new Rendu { Fichier = fichier, Taille = taille, Genre = Genres.De(fichier), Suite = 1, Notes = [] }); }
             catch (Exception e) when (e is IOException or InvalidDataException) { throw new Refus(500, Tr("notes illisibles dans ", "unreadable notes in ") + d + " : " + e.Message); }
             if (r.Taille != taille || Path.GetFileName(r.Fichier) != Path.GetFileName(fichier)) continue;
@@ -367,6 +372,18 @@ public sealed partial class Noyau
             if (Path.GetDirectoryName(r.Fichier) != d || disque.Voir(r.Fichier)?.Taille != taille) r.Fichier = fichier;
             return (d, r);
         }
+        throw new UnreachableException();
+    }
+
+    /// Les dossiers de notes possibles pour un fichier, dans l'ordre : son nom, puis « nom_2 », « nom_3 »…
+    IEnumerable<string> Places(string fichier)
+    {
+        var nom = Path.GetFileNameWithoutExtension(fichier).TrimEnd('.', ' ');
+        var lettres = nom.EnumerateRunes().ToArray();
+        if (lettres.Length > 80) nom = string.Concat(lettres.Take(80)).TrimEnd('.', ' ');
+        if (nom == "") nom = "rendu";
+        yield return Path.Combine(Notes, nom);
+        for (int i = 2; ; i++) yield return Path.Combine(Notes, nom + "_" + i);
     }
 
     Reponse Ouvrir(Demande d)
@@ -518,7 +535,7 @@ public sealed partial class Noyau
     {
         var s = new StringBuilder(Tr("# Rendus annotés, le plus récent en premier\n\nPour Claude : lire le NOTES.md du premier dossier, puis ouvrir ses images.\n\n", "# Annotated renders, most recent first\n\nFor Claude: read the NOTES.md of the first folder, then open its images.\n\n"));
         foreach (var (d, x) in Rendus(Notes).OrderByDescending(x => x.Rendu.Change, StringComparer.Ordinal))
-            s.Append($"- {x.Change}{Tr(" :", ":")} {x.Notes?.Count ?? 0} note(s){(x.AUnBrouillon ? Tr(" et un brouillon", " and a draft") : "")}{(x.Parfaits is > 0 and var p ? Tr($", {p} passage(s) parfait(s)", $", {p} perfect section(s)") : "")}{(x.Globale() is { Length: > 0 } g ? ", " + g : "")}, {Path.GetFileName(d)}/NOTES.md, {Tr("fichier", "file")} {x.Fichier}\n");
+            s.Append($"- {x.Change}{Tr(" :", ":")} {x.Notes?.Count ?? 0} note(s){(x.AUnBrouillon ? Tr(" et un brouillon", " and a draft") : "")}{(x.Parfaits is > 0 and var p ? Tr($", {p} passage(s) parfait(s)", $", {p} perfect section(s)") : "")}{(x.Globale() is { Length: > 0 } g ? ", " + g : "")}{(x.Decide is { Length: > 0 } c ? ", " + c : "")}, {Path.GetFileName(d)}/NOTES.md, {Tr("fichier", "file")} {x.Fichier}{(x.Anciens is { Count: > 0 } a ? Tr(", avant : ", ", formerly: ") + string.Join(", ", a) : "")}\n");
         disque.Ecrire(Path.Combine(Notes, "INDEX.md"), Encoding.UTF8.GetBytes(s.ToString()));
     }
 

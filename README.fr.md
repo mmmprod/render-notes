@@ -25,7 +25,9 @@ Gratuit, code ouvert, sans compte. Rien ne sort de ton PC.
 
 **Ton goût, en étoiles.** Le prompt est-il suivi ? Lumière, qualité graphique, rendu du décor, mise en scène, jeu d'acteur, cohérence et logique, physique. Note ce qui compte, laisse le reste, tu as une note globale. Avec le temps, tes notes disent ce que tu aimes.
 
-**Des prises bien rangées.** Les prises vues et annotées sont cerclées de couleurs différentes. Coche les mauvaises et jette-les ensemble : elles vont à la Corbeille, et l'app te prévient si un de tes documents s'en sert encore.
+**On garde, on garde pas, on refait.** Un clic par prise. De retour à la liste, les prises gardées sont cerclées de vert, les refusées de rouge, celles à refaire d'orange, chacune avec sa note globale. Ton assistant lit la même décision.
+
+**Des prises bien rangées.** Coche une prise pour ouvrir son dossier dans l'Explorateur, ou pour lui donner un nom qui parle : ses notes, ses étoiles et ta décision suivent, et l'ancien nom reste écrit dans les notes. Coche les mauvaises et jette-les ensemble : elles vont à la Corbeille, et l'app te prévient si un de tes documents s'en sert encore.
 
 ![Plusieurs prises cochées, prêtes à être jetées ensemble](docs/takes.jpg)
 

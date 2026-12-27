@@ -43,6 +43,7 @@ public interface IFenetres
     Choisi? Depose();
     /// Rend à Windows les dossiers dont l'app n'a plus besoin.
     void Garder(IReadOnlyList<string> dossiers);
-    void Montrer(string dossier);
+    /// Ouvre un dossier dans l'Explorateur, ces fichiers-là sélectionnés.
+    void Montrer(string dossier, IReadOnlyList<string> fichiers);
     void MontrerCorbeille();
 }

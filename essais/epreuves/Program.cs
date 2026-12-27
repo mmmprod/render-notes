@@ -44,6 +44,7 @@ static partial class Program
             ("nouveautes", "Charger, changer de dossier, grand ménage", _ => Nouveautes()),
             ("glisser", "Glisser une vidéo sur l'app", f => { for (int i = 0; i < Math.Max(1, f); i++) Glisser(i); }),
             ("repos", "Au repos quand elle est réduite", _ => Repos()),
+            ("renommer", "Garder ou pas, ouvrir le dossier, renommer", _ => Renommer()),
             ("duree", "Tenue dans la durée", Duree),
             ("temoin", "Témoin : la même app avec la permission Internet", _ => Temoin()),
         };

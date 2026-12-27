@@ -74,6 +74,15 @@ sealed class Fenetres(CoreDispatcher ecran) : IFenetres
     });
 
     public void Garder(IReadOnlyList<string> dossiers) => Dossiers.Garder(dossiers);
-    public void Montrer(string dossier) { if (!Depuis(async () => await Launcher.LaunchFolderPathAsync(dossier))) throw new IOException(Langue.Tr("Windows n'a pas ouvert le dossier ", "Windows did not open the folder ") + dossier); }
-    public void MontrerCorbeille() => Montrer("shell:RecycleBinFolder");
+    public void Montrer(string dossier, IReadOnlyList<string> fichiers)
+    {
+        if (!Depuis(async () =>
+        {
+            var o = new FolderLauncherOptions();
+            foreach (var f in fichiers) o.ItemsToSelect.Add(await StorageFile.GetFileFromPathAsync(f));
+            return await Launcher.LaunchFolderPathAsync(dossier, o);
+        })) throw new IOException(Langue.Tr("Windows n'a pas ouvert le dossier ", "Windows did not open the folder ") + dossier);
+    }
+
+    public void MontrerCorbeille() => Montrer("shell:RecycleBinFolder", []);
 }

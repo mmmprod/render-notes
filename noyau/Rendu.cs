@@ -35,7 +35,7 @@ sealed class Bilan // le rendu entier
 {
     public SortedDictionary<string, int>? Etoiles; // critère -> 1 à 5
     public int? Sur10; // versions 1.1 et 1.2
-    public string Style = "", Raison = "";
+    public string Style = "", Raison = "", Decision = ""; // décision : garde, refuse, refait, ou rien
 }
 
 /// Les notes d'un rendu : notes.json, et le texte NOTES.md que lit Claude. En français, les deux sont ceux de la 1.5, à l'octet près. notes.json est le même dans les deux langues.
@@ -45,6 +45,7 @@ sealed class Rendu
     public long Taille;
     public int L, H, Images, Suite;
     public double Cadence, Duree;
+    public List<string>? Anciens; // les noms d'avant, si la personne a renommé le fichier : Claude retrouve le rendu par eux
     public List<Note>? Notes;
     public Note? Brouillon;
     public Bilan? Bilan;
@@ -67,13 +68,14 @@ sealed class Rendu
 
     public static Rendu Lire(byte[] json) => Lu.Lire(json, o => new Rendu
     {
-        Fichier = o.Texte("file"), Taille = o.Si("size", v => v.GetInt64()), Genre = o.Texte("kind"), L = o.Entier("w"), H = o.Entier("h"),
+        Fichier = o.Texte("file"), Anciens = o.Liste("names", v => v.GetString() ?? ""), Taille = o.Si("size", v => v.GetInt64()), Genre = o.Texte("kind"), L = o.Entier("w"), H = o.Entier("h"),
         Cadence = o.Reel("fps"), Images = o.Entier("frames"), Duree = o.Reel("duration"), Suite = o.Entier("next"),
         Notes = o.Liste("notes", UneNote), Brouillon = o.Si("draft", UneNote), Change = o.Texte("updated"),
         Bilan = o.Si("grade", g => new Bilan
         {
             Etoiles = g.Si("stars", e => new SortedDictionary<string, int>(e.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32()), StringComparer.Ordinal)),
-            Sur10 = g.Si("score", v => (int?)v.GetInt32()), Style = g.Texte("style"), Raison = g.Texte("why")
+            Sur10 = g.Si("score", v => (int?)v.GetInt32()), Style = g.Texte("style"), Raison = g.Texte("why"),
+            Decision = g.Texte("decision") is "garde" or "refuse" or "refait" ? g.Texte("decision") : ""
         })
     });
 
@@ -109,11 +111,12 @@ sealed class Rendu
         });
         return j.Objet(() =>
         {
-            j.Cle("file").Texte(Fichier); j.Cle("size").Entier(Taille); j.Cle("kind").Texte(Genre); j.Cle("w").Entier(L); j.Cle("h").Entier(H);
+            j.Cle("file").Texte(Fichier); if (Anciens is { Count: > 0 }) j.Cle("names").Liste(Anciens, a => j.Texte(a)); j.Cle("size").Entier(Taille); j.Cle("kind").Texte(Genre); j.Cle("w").Entier(L); j.Cle("h").Entier(H);
             j.Cle("fps").Reel(Cadence); j.Cle("frames").Entier(Images); j.Cle("duration").Reel(Duree); j.Cle("next").Entier(Suite);
             j.Cle("notes").Liste(Notes, Une); j.Cle("draft"); if (Brouillon is { } b) Une(b); else j.Nul();
             if (Bilan is { } g) j.Cle("grade").Objet(() =>
             {
+                if (g.Decision != "") j.Cle("decision").Texte(g.Decision);
                 if (g.Etoiles is { Count: > 0 } e) j.Cle("stars").Objet(() => { foreach (var (k, v) in e) j.Cle(k).Entier(v); });
                 if (g.Sur10 is { } n) j.Cle("score").Entier(n);
                 j.Cle("style").Texte(g.Style); j.Cle("why").Texte(g.Raison);
@@ -133,12 +136,17 @@ sealed class Rendu
 
     int Etoile(string critere) => Bilan?.Etoiles?.GetValueOrDefault(critere) is int v and >= 1 and <= 5 ? v : 0;
 
-    /// La note du rendu entier : moyenne des critères notés, vide si aucun ne l'est.
+    /// Ce que la personne a décidé du rendu entier, pour Claude ; vide si rien.
+    public string Decide => Bilan?.Decision switch { "garde" => Tr("on garde", "keep"), "refuse" => Tr("on ne garde pas", "do not keep"), "refait" => Tr("on refait", "redo"), _ => "" };
+
+    /// La moyenne des critères notés, sur 5 ; rien si aucun ne l'est. Une note des versions 1.1 et 1.2, sur 10, est ramenée sur 5.
+    public double? Moyenne => criteres.Select(c => Etoile(c.Cle)).Where(v => v > 0).ToList() is { Count: > 0 } l ? (double)l.Sum() / l.Count : Bilan?.Sur10 / 2.0;
+
+    /// La note du rendu entier, en toutes lettres ; vide si aucun critère n'est noté.
     public string Globale()
     {
-        var l = criteres.Select(c => Etoile(c.Cle)).Where(v => v > 0).ToList();
-        if (l.Count == 0) return Bilan?.Sur10 is { } n ? n + Tr(" sur 10", " out of 10") : "";
-        double m = (double)l.Sum() / l.Count;
+        if (!criteres.Any(c => Etoile(c.Cle) > 0)) return Bilan?.Sur10 is { } n ? n + Tr(" sur 10", " out of 10") : "";
+        double m = Moyenne!.Value;
         string Virgule(double x) => Json.Nombre(Math.Round(x * 10, MidpointRounding.AwayFromZero) / 10).Replace('.', Francais ? ',' : '.'); // même arrondi que dans la page
         return Virgule(m) + Tr(m < 2 ? " étoile" : " étoiles", m == 1 ? " star" : " stars") + Tr(" sur 5 (", " out of 5 (") + Virgule(2 * m) + Tr(" sur 10)", " out of 10)");
     }
@@ -156,6 +164,7 @@ sealed class Rendu
     {
         var s = new StringBuilder();
         s.Append(Tr($"# Notes sur {Path.GetFileName(Fichier)}\n\n- Fichier : {Fichier}\n", $"# Notes on {Path.GetFileName(Fichier)}\n\n- File: {Fichier}\n"));
+        foreach (var a in Anciens ?? []) s.Append(Tr("- Ancien nom : ", "- Former name: ") + a + "\n");
         bool video = Genre == "video";
         if (L == 0) s.Append(Tr("- Chargé, pas encore lu par l'app\n", "- Loaded, not read by the app yet\n"));
         else if (video) s.Append(Tr($"- {L} x {H}, {F(Cadence, 3)} images par seconde, {Images} images, {Heure(Duree)}\n- L'image 1 est la première du fichier (dans ffmpeg, n = numéro moins 1).\n",
@@ -194,9 +203,10 @@ sealed class Rendu
     {
         if (Bilan is not { } g) return "";
         string note = Globale(), raison = g.Raison.Trim();
-        if (note == "" && raison == "") return "";
-        var etoiles = new StringBuilder();
-        if (criteres.Any(c => Etoile(c.Cle) > 0))
+        if (note == "" && raison == "" && Decide == "") return "";
+        bool notes = criteres.Any(c => Etoile(c.Cle) > 0);
+        var etoiles = new StringBuilder(Decide == "" ? "" : Tr("- Décision : ", "- Decision: ") + Decide + (notes ? "\n" : "\n\n"));
+        if (notes)
         {
             foreach (var (cle, nom, en) in criteres) etoiles.Append(Tr("- " + nom + " : ", "- " + en + ": ") + (Etoile(cle) is > 0 and var v ? v + Tr(" sur 5\n", " out of 5\n") : "n/a\n"));
             etoiles.Append(Tr("- La note du rendu entier est la moyenne des critères notés, calculée par l'app.\n- n/a : pas noté, ne compte pas dans la moyenne. Ce n'est pas un défaut : ce plan ne permet pas toujours d'en juger.\n\n",
