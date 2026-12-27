@@ -78,7 +78,7 @@ public sealed partial class Noyau
         int reprises = 0;
         if (n != null)
         {
-            var tout = Trouver(out var coupe, out var comptes).FindAll(e => e is { Genre: "video", Notes: null });
+            var tout = Trouver(out var coupe, out var comptes, false).FindAll(e => e is { Genre: "video", Notes: null });
             Bilan? De(Element e) => comptes.GetValueOrDefault(e.Cle)?.Bilan is { Vide: false } b ? b : null;
             var jugees = tout.Where(e => De(e) is { Suit: false }).OrderByDescending(e => comptes[e.Cle].Change, StringComparer.Ordinal).ToList();
             lock (verrou) douteux.Clear();
@@ -112,6 +112,7 @@ public sealed partial class Noyau
     {
         lock (verrou)
         {
+            if (disque.Voir(vers.Chemin)?.Taille != vers.Taille) return false; // partie depuis
             var (_, source) = DossierDe(de.Chemin, de.Taille);
             var (dossier, r) = DossierDe(vers.Chemin, vers.Taille);
             if (source.Bilan is not { Vide: false, Suit: false } b || r.Bilan is { Vide: false, Suit: false }) return false;

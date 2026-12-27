@@ -101,6 +101,7 @@ public sealed partial class Noyau
                 ("POST", "/api/rename") => Renommer(d),
                 ("POST", "/api/copy") => Copier(d),
                 ("POST", "/api/paste") => Coller(d),
+                ("POST", "/api/sizes") => Mesurer(d),
                 ("POST", "/api/same") => Memes(),
                 ("POST", "/api/look") => GarderEmpreinte(d),
                 ("POST", "/api/decide") => Trancher(d),
@@ -171,6 +172,7 @@ public sealed partial class Noyau
             }
             dernier = q.Dernier ?? dernier;
             memes = q.Memes ?? memes;
+            if (q.Notes != null || q.Lieux != null) parcouru = default;
             if (q.Langue is "fr" or "en") Francais = q.Langue == "fr";
             foreach (var (k, v) in q.Plis ?? []) replies[k] = v;
             if (medias.GetValueOrDefault(q.Retire) is { } p && disque.Voir(p) == null) Oublier(r => r.Fichier == p);
@@ -319,29 +321,34 @@ public sealed partial class Noyau
     }
 
     /// Les rendus de l'accueil, du plus récent au plus ancien, et le nombre de notes de chacun.
-    List<Element> Trouver(out bool coupe, out Dictionary<string, Rendu> comptes)
+    /// `relire` : non, si le disque a été parcouru à l'instant pour l'écran ; les notes, elles, sont toujours relues.
+    List<Element> Trouver(out bool coupe, out Dictionary<string, Rendu> comptes, bool relire = true)
     {
         string? n;
         lock (verrou) n = notes;
         var l = new List<Element>();
         var ranges = new HashSet<string>(); // vidéo chargée : sa copie remplace l'originale dans la liste
         comptes = [];
-        if (n != null)
-            foreach (var (dossier, r) in Rendus(n))
-            {
-                var nom = Path.GetFileName(r.Fichier);
-                comptes[nom + r.Taille] = r;
-                if (Path.GetDirectoryName(r.Fichier) != dossier) continue;
-                ranges.Add(nom + r.Taille);
-                if (disque.Voir(r.Fichier) is { Taille: > 0 } e) l.Add(new(nom, dossier, Genres.De(nom), e.Taille, Secondes(e.Modifie)));
-            }
-        l.AddRange(Parcourir(n, 7, 5, out coupe).Where(e => e.Genre != "" && !ranges.Contains(e.Cle)));
+        var rendus = n == null ? [] : Rendus(n).ToList();
+        foreach (var (dossier, r) in rendus)
+        {
+            var nom = Path.GetFileName(r.Fichier);
+            comptes[nom + r.Taille] = r;
+            if (Path.GetDirectoryName(r.Fichier) != dossier) continue;
+            ranges.Add(nom + r.Taille);
+            if (disque.Voir(r.Fichier) is { Taille: > 0 } e) l.Add(new(nom, dossier, Genres.De(nom), e.Taille, Secondes(e.Modifie)));
+        }
+        (List<Element> Tout, bool Coupe) vu;
+        lock (verrou) vu = parcouru;
+        if (relire || vu.Tout == null) { vu.Tout = Parcourir(n, 7, 5, out vu.Coupe); lock (verrou) parcouru = vu; }
+        coupe = vu.Coupe;
+        l.AddRange(vu.Tout.Where(e => e.Genre != "" && !ranges.Contains(e.Cle)));
         // Un rendu noté d'un dossier regardé ne disparaît jamais de la liste, même rangé trop profond, effacé, ou sur un disque débranché.
         // Celui d'un dossier que la personne a retiré n'y est plus ; ses notes restent, et reviennent avec le dossier.
         var la = l.Select(e => e.Cle).ToHashSet();
         List<string> regardes;
         lock (verrou) regardes = lieux;
-        foreach (var (dossier, r) in n == null ? [] : Rendus(n))
+        foreach (var (dossier, r) in rendus)
         {
             var nom = Path.GetFileName(r.Fichier);
             lock (verrou) if (partis.ContainsKey(nom + r.Taille)) continue;
@@ -353,6 +360,8 @@ public sealed partial class Noyau
         }
         return [.. l.OrderByDescending(e => e.Modifie)];
     }
+
+    (List<Element> Tout, bool Coupe) parcouru; // le dernier parcours du disque
 
     /// Tous les dossiers de notes lisibles.
     IEnumerable<(string Dossier, Rendu Rendu)> Rendus(string n)
@@ -373,13 +382,15 @@ public sealed partial class Noyau
         var pretes = disque.Lister(Vignettes).Where(e => e.Nom.Contains('_')).GroupBy(e => e.Nom[..e.Nom.IndexOf('_')]).ToDictionary(g => g.Key, g => g.First().Nom);
         if (!coupe) RangerVignettes(tout, pretes);
         if (tout.Count > 0 && Interlocked.Exchange(ref prepare, 1) == 0) Task.Run(Preparer);
-        // Un filtre ou un classement de l'écran cherche dans tout, pas seulement dans ce qui est montré ; par définition, il lui faut aussi les dimensions.
-        bool filtre = Arg(d, "all") == "1", mesure = Arg(d, "sizes") == "1";
+        // Pour filtrer et classer sans revenir au disque, l'écran a tout ce qu'il lui faut d'un coup : toutes les vidéos, toutes les prises jugées,
+        // et assez d'images récentes ; des autres images, leur nombre suffit. Il y en a parfois des dizaines de milliers.
+        bool tous = Arg(d, "all") == "1";
+        int jugees = tout.Count(e => e.Genre == "image" && comptes.GetValueOrDefault(e.Cle)?.Traite == true);
         return Json(j =>
         {
             foreach (var genre in new[] { "video", "image" })
                 // les plus récents, et tous ceux qui sont notés : ceux-là ne passent jamais derrière « Voir plus »
-                j.Cle(genre).Liste(tout.Where(e => e.Genre == genre).Where((e, i) => filtre || i < Math.Max(24, int.TryParse(Arg(d, genre), out var n) ? n : 0) || comptes.GetValueOrDefault(e.Cle)?.Traite == true), e => j.Objet(() =>
+                j.Cle(genre).Liste(tout.Where(e => e.Genre == genre).Where((e, i) => tous && genre == "video" || i < Math.Max(24, int.TryParse(Arg(d, genre), out var n) ? n : 0) + (tous ? jugees : 0) || comptes.GetValueOrDefault(e.Cle)?.Traite == true), e => j.Objet(() =>
                 {
                     bool ouvert = comptes.TryGetValue(e.Cle, out var c), vu;
                     lock (verrou) vu = ouvert || vus.ContainsKey(e.Cle);
@@ -387,12 +398,12 @@ public sealed partial class Noyau
                     j.Cle("id").Texte(id); j.Cle("name").Texte(e.Nom); j.Cle("dir").Texte(Court(e.Dossier)); j.Cle("kind").Texte(genre);
                     j.Cle("size").Entier(e.Taille); j.Cle("mod").Entier(e.Modifie); j.Cle("notes").Entier(c?.Notes?.Count ?? 0); j.Cle("seen").Oui(vu); j.Cle("done").Oui(c?.Traite == true);
                     if (c?.Moyenne is { } m) j.Cle("mean").Reel(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10); // même arrondi que dans NOTES.md
-                    if (filtre && c?.Etoiles.ToList() is { Count: > 0 } etoiles) j.Cle("stars").Objet(() => { foreach (var (k, n) in etoiles) j.Cle(k).Entier(n); });
+                    if (tous && c?.Etoiles.ToList() is { Count: > 0 } etoiles) j.Cle("stars").Objet(() => { foreach (var (k, n) in etoiles) j.Cle(k).Entier(n); });
                     if (c?.Bilan is { Decision: not "" } g) j.Cle("decision").Texte(g.Decision);
                     if (c?.Bilan is { Vide: false, De: not "" } p) j.Cle("from").Texte(p.De);
                     lock (verrou) if (memes && douteux.TryGetValue(e.Cle, out var autre) && c?.Bilan is not { Vide: false }) j.Cle("maybe").Texte(autre.Nom);
                     if (pretes.GetValueOrDefault(CleVignette(e)) is { } image) { lock (verrou) vignettes[id] = image; j.Cle("thumb").Texte(image[(image.IndexOf('_') + 1)..^4]); }
-                    else if (mesure && e is { Genre: "video", Notes: null } && Dimensions(e) is var (large, haut, _)) j.Cle("dim").Texte($"{large}x{haut}");
+                    else if (tous && e is { Genre: "video", Notes: null } && Connues(e, out var su)) j.Cle("dim").Texte(Taille(su));
                     if (e.Notes is { } chez)
                     {
                         lock (verrou) dossiers[id] = chez;
@@ -407,10 +418,28 @@ public sealed partial class Noyau
 
     readonly Dictionary<string, (int, int, double)?> dimensions = []; // lues une fois par fichier
 
+    bool Connues(Element e, out (int L, int H, double)? su) { lock (verrou) return dimensions.TryGetValue(CleVignette(e), out su); }
+
+    static string Taille((int L, int H, double)? d) => d is { } m ? $"{m.L}x{m.H}" : "";
+
+    /// Les dimensions que l'écran n'a pas encore ; vide pour un fichier où elles ne se lisent pas.
+    Reponse Mesurer(Demande d)
+    {
+        var ids = Lu.Lire(d.Corps, o => o.Liste("ids", v => v.GetString() ?? "")) ?? [];
+        var lues = new string[ids.Count];
+        Parallel.For(0, lues.Length, ensemble, i =>
+        {
+            string? f;
+            lock (verrou) f = medias.GetValueOrDefault(ids[i]);
+            lues[i] = f != null && disque.Voir(f) is { Dossier: false } vu ? Taille(Dimensions(new(Path.GetFileName(f), Path.GetDirectoryName(f)!, "video", vu.Taille, Secondes(vu.Modifie)))) : "";
+        });
+        return Json(j => { for (int i = 0; i < lues.Length; i++) j.Cle(ids[i]).Texte(lues[i]); });
+    }
+
     (int L, int H, double Duree)? Dimensions(Element e)
     {
         var cle = CleVignette(e);
-        lock (verrou) if (dimensions.TryGetValue(cle, out var su)) return su;
+        if (Connues(e, out var su)) return su;
         (int, int, double)? lu = null;
         try { using var s = disque.Ouvrir(e.Chemin); lu = Mp4.Dimensions(s); } catch (IOException) { return null; } // occupée ailleurs : une autre fois
         lock (verrou) return dimensions[cle] = lu;

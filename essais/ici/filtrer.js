@@ -18,7 +18,7 @@ let rates = 0; const vrai = (q, b) => { if (!b) rates++; console.log((b ? 'OK  '
   for (let i = 0; i < 100 && !dit.includes('\n'); i++) await pause(50)
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), erreurs = []; let p
   try {
-    p = await b.newPage({ viewport: { width: 1600, height: 860 } }); p.setDefaultTimeout(8000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(dit.split('\n')[0])
+    p = await b.newPage({ viewport: { width: 1600, height: 860 } }); p.setDefaultTimeout(8000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(dit.split('\n')[0]); await p.evaluate(() => api('/api/settings', { same: false })) /* ses vidéos sont des copies d'une même : meme.js s'occupe de la reprise */
     await p.getByRole('button', { name: 'Choisir mon dossier' }).click(); await p.locator('.carte').first().waitFor()
     const cas = n => p.locator('.case', { has: p.locator('.carte b', { hasText: n }) }), calme = () => p.evaluate(async () => { await new Promise(f => setTimeout(f, 450)); await flush() })
     const rentrer = async () => { await calme(); await p.locator('#retour').click(); await p.locator('#accueil:visible').waitFor(); await p.waitForFunction(() => !liste) }

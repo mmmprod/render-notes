@@ -15,12 +15,12 @@ let rates = 0; const vrai = (q, b) => { if (!b) rates++; console.log((b ? 'OK  '
   for (let i = 0; i < 100 && !dit.includes('\n'); i++) await pause(50)
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), erreurs = []; let p
   try {
-    p = await b.newPage({ viewport: { width: 1600, height: 860 } }); p.setDefaultTimeout(8000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(dit.split('\n')[0])
+    p = await b.newPage({ viewport: { width: 1600, height: 860 } }); p.setDefaultTimeout(8000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(dit.split('\n')[0]); await p.evaluate(() => api('/api/settings', { same: false })) /* ses vidéos sont des copies d'une même : meme.js s'occupe de la reprise */
     await p.getByRole('button', { name: 'Choisir mon dossier' }).click(); await p.locator('.carte').first().waitFor()
-    const bouton = p.locator('#meilleures'), menu = p.locator('#criteres'), quoi = t => menu.getByRole('menuitemradio', { name: t, exact: true }), fini = () => p.waitForFunction(() => !liste)
-    const classer = async t => { await bouton.click(); await quoi(t).click(); await fini(); await pause(350) }, // le halo du clic, 320 ms, agite le bouton : Playwright défilerait en insistant
+    const bouton = p.locator('#meilleures'), menu = p.locator('#criteres'), quoi = t => menu.getByRole('menuitemcheckbox', { name: t, exact: true }), fini = () => p.waitForFunction(() => !liste)
+    const classer = async t => { await bouton.click(); for (const c of await menu.locator('[aria-checked=true]').all()) if ((await c.innerText()).trim() !== t) await c.click(); await quoi(t).click(); vrai('le menu reste ouvert pour en cocher d\'autres', await menu.isVisible()); await bouton.click(); await fini(); await pause(350) }, // le halo du clic, 320 ms, agite le bouton : Playwright défilerait en insistant
       grille = i => p.locator('#recents .grille').nth(i), noms = async i => (await grille(i).locator('.carte b').allInnerTexts()).map(n => n.split('.')[0]).join(' ')
-    const avis = n => p.locator('.case', { has: p.locator('.carte b', { hasText: n }) }).locator('.avis').innerText()
+    const avis = n => p.locator('.case', { has: p.locator('.carte b', { hasText: new RegExp('^' + n + '(.mp4)?$') }) }).locator('.avis').innerText()
     vrai('le bouton est là', await bouton.isVisible() && (await bouton.innerText()).trim() === 'Meilleures notes'); if (rates) throw new Error('pas de bouton')
     for (const [n, e] of Object.entries(l)) { if (!Object.keys(e).length) continue; await p.evaluate(f => ouvrir({ path: f }), R + '/' + n); await p.waitForFunction(n => cur && document.title === n && el && !$('attente').textContent, n)
       for (const [k, v] of Object.entries(e)) await p.locator(`.critere[data-k=${k}] button`).nth(v - 1).click()
@@ -35,6 +35,11 @@ let rates = 0; const vrai = (q, b) => { if (!b) rates++; console.log((b ? 'OK  '
     vrai('le titre et le bouton disent le critère', (await p.locator('.pli').first().innerText()).replace(/\s+/g, '') === 'Meilleuresvidéos,jeud\'acteur4sur32' && (await bouton.innerText()).trim() === 'Jeu d\'acteur' && await bouton.getAttribute('aria-pressed') === 'true')
     vrai('aucune image notée en jeu : pas de rang d\'images', await p.locator('#recents .grille').count() === 1)
     await classer('Lumière'); vrai('lumière, vidéos et images : ' + await noms(0) + ' / ' + await noms(1), await noms(0) === 'c e a vieille'); vrai('images classées aussi', await noms(1) === 'g f')
+    // plusieurs à la fois : la moyenne de ceux qui sont notés ; à égalité, celle qui l'est sur le plus d'entre eux
+    await bouton.click(); await quoi('Jeu d\'acteur').click(); await p.screenshot({ path: travail + '/classer_3.png' }); vrai('lumière et jeu : ' + await noms(0), await noms(0) === 'c e b vieille a' && await avis('e.mp4') === '★ 4,5' && await avis('c.mp4') === '★ 5' && await avis('a.mp4') === '★ 2')
+    vrai('le bouton et le titre disent les deux', (await bouton.innerText()).trim() === 'Lumière + Jeu d\'acteur' && (await p.locator('.pli').first().innerText()).includes('lumière + jeu d\'acteur'))
+    await quoi('Physique').click(); vrai('trois : le bouton les compte', (await bouton.innerText()).trim() === '3 critères'); await quoi('Note globale').click(); vrai('la note globale va seule', await menu.locator('[aria-checked=true]').count() === 1 && await noms(0) === 'c e b a vieille d')
+    await quoi('Lumière').click(); vrai('un critère la remplace', await noms(0) === 'c e a vieille'); await bouton.click()
     await classer('Fidèle à ma demande'); vrai('fidèle à ma demande', await noms(0) === 'a c')
     await classer('Fidélité du comédien'); vrai('fidélité du comédien, l\'ancienne note n\'en a pas', await noms(0) === 'd')
     await classer('Note globale'); vrai('note globale : ' + await noms(0), await noms(0) === 'c e b a vieille d' && await avis('c.mp4') === '★ 4,5')

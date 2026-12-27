@@ -114,7 +114,7 @@ jobs:
           exit $LASTEXITCODE
         env:
           # la mise à jour d'abord : avant elle, c'est la version d'avant qui est installée
-          LISTE: ${{ inputs.epreuves || (github.ref_name == 'essai-sondes' && 'miseajour nouveautes renommer lancement') || '' }}
+          LISTE: ${{ inputs.epreuves || (github.ref_name == 'essai-sondes' && 'miseajour nouveautes renommer vite lancement') || '' }}
           DUREE: ${{ inputs.duree || (github.ref_name == 'essai-30' && '30') || '0' }}
 
       # La même app, réinstallée avec la seule permission Internet : l'envoi doit alors passer, sinon le refus vu plus haut ne prouve rien.

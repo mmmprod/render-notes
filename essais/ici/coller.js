@@ -14,7 +14,7 @@ const md = n => fs.readFileSync(N + '/' + n + '/NOTES.md', 'utf8'), json = n => 
   for (let i = 0; i < 100 && !dit.includes('\n'); i++) await pause(50)
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), erreurs = []; let p
   try {
-    p = await b.newPage({ viewport: { width: 1600, height: 860 } }); p.setDefaultTimeout(8000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(dit.split('\n')[0])
+    p = await b.newPage({ viewport: { width: 1600, height: 860 } }); p.setDefaultTimeout(8000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(dit.split('\n')[0]); await p.evaluate(() => api('/api/settings', { same: false })) /* ses vidéos sont des copies d'une même : meme.js s'occupe de la reprise */
     await p.getByRole('button', { name: 'Choisir mon dossier' }).click(); await p.locator('.carte').first().waitFor()
     const cas = n => p.locator('.case', { has: p.locator('.carte b', { hasText: n }) }), calme = () => p.evaluate(async () => { await new Promise(f => setTimeout(f, 450)); await flush() })
     const ouvrir = async n => { await cas(n).locator('.carte').click(); await p.waitForFunction(n => cur && document.title.startsWith(n) && el && !$('attente').textContent, n) }
@@ -46,7 +46,7 @@ const md = n => fs.readFileSync(N + '/' + n + '/NOTES.md', 'utf8'), json = n => 
     vrai('déjà noté : elle demande, et montre les deux', q.includes('deja.mp4') && q.includes('Pas gardé ★ 1') && q.includes('Gardé ★ 3,5')); await p.locator('#collerNon').click()
     vrai('Annuler : rien n\'a bougé', JSON.stringify(json('deja')) === avantDeja && await avis('deja') === 'Pas gardé ★ 1')
     await droit('deja'); await menu('Coller la note'); await p.locator('#coller[open]').waitFor(); await p.keyboard.press('Escape'); vrai('Échap : rien n\'a bougé', !await p.locator('#coller[open]').count() && JSON.stringify(json('deja')) === avantDeja)
-    await droit('deja'); await menu('Coller la note'); await p.locator('#collerOui').click(); await toast('Note collée'); const d = json('deja')
+    await droit('deja'); await menu('Coller la note'); await p.locator('#collerOui').click(); await cas('deja').locator('.avis', { hasText: 'Gardé ★ 3,5' }).waitFor(); const d = json('deja')
     vrai('Remplacer : la note est là, ses notes sur les images aussi', d.grade.decision === 'garde' && !d.grade.stars.physique && d.notes.length === 1 && d.notes[0].text === 'ici elle vole' && md('deja').includes('ici elle vole'))
 
     // jugé pour de bon ensuite : ce n'est plus une copie

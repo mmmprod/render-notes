@@ -45,6 +45,7 @@ static partial class Program
             ("glisser", "Glisser une vidéo sur l'app", f => { for (int i = 0; i < Math.Max(1, f); i++) Glisser(i); }),
             ("repos", "Au repos quand elle est réduite", _ => Repos()),
             ("renommer", "Garder ou pas, ouvrir le dossier, renommer", _ => Renommer()),
+            ("vite", "Filtres sur une grande liste, cliqués très vite", _ => Vite()),
             ("lancement", "Image de lancement, sans retarder l'ouverture", _ => Lancement()),
             ("miseajour", "Mise à jour sans perdre une note", _ => MiseAJour()),
             ("duree", "Tenue dans la durée", Duree),

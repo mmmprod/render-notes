@@ -143,6 +143,8 @@ dialog p{color:var(--sourd);margin:0 0 10px}
 :is(#menu,#criteres) button:is(:hover,:focus-visible,[aria-checked=true]){background:#8631c6;color:#fff}
 #menu #menuEffacer:is(:hover,:focus-visible){background:var(--rouge)}
 :is(#menu,#criteres) [hidden]{display:none}
+#criteres button::before{content:"";display:inline-block;width:5px;height:10px;margin:0 13px 1px 1px;border:solid transparent;border-width:0 2px 2px 0;transform:rotate(45deg)}#criteres [aria-checked=true]::before{border-color:#fff} /* on peut en cocher plusieurs */
+#criteres button:is(:hover,:focus-visible):not([aria-checked=true]){background:#656565}
 #menuColler{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #coller p{overflow-wrap:anywhere}#coller .rang{margin-top:22px;justify-content:flex-end}
 dialog .chemin{display:flex;gap:10px;align-items:center;background:var(--creux);box-shadow:var(--puits);border-radius:9px;padding:8px 8px 8px 14px;margin-bottom:9px;user-select:text}
@@ -457,48 +459,63 @@ async function figer(v,id){
 // Au-delà des vingt-quatre premières, une vidéo ne se charge que quand on arrive dessus : des centaines de rendus notés ne pèsent rien.
 const tardives=new IntersectionObserver(l=>{ for(const {target:m,isIntersecting} of l) if(isIntersecting){ tardives.unobserve(m); m.src=m.dataset.src } },{root:$('accueil'),rootMargin:'300px'})
 // Les filtres : dans un groupe ils s'ajoutent, d'un groupe à l'autre ils se croisent. Rien de coché montre tout, et rien ne reste coché d'un lancement à l'autre.
-const choisis=new Set(), tailles=new Set(), filtrer=()=>choisis.size+tailles.size>0||!!classe
-// Le classement : la mieux notée d'abord, par un critère ou par la note globale ; à égalité, la mieux notée en tout, puis la plus récente. Ce qui n'a pas d'étoile là-dessus n'y est pas.
-let classe=''
-const etoileDe=it=>classe==='globale'?it.mean:it.stars&&it.stars[classe]
+const choisis=new Set(), tailles=new Set(), classes=new Set(), filtrer=()=>choisis.size+tailles.size+classes.size>0
+// Le classement : la mieux notée d'abord, par la note globale ou par les critères cochés. Plusieurs : leur moyenne, sans compter ceux qui ne sont pas notés (n/a). À égalité, celle qui est notée sur le plus d'entre eux, puis la mieux notée en tout, puis la plus récente. Ce qui n'a d'étoile sur aucun n'y est pas.
+const etoilesDe=it=>classes.has('globale')?[it.mean].filter(Boolean):[...classes].map(k=>it.stars&&it.stars[k]).filter(Boolean)
+const etoileDe=it=>{ const l=etoilesDe(it); return l.length&&l.reduce((a,b)=>a+b)/l.length }
+const parQuoi=()=>[...classes].map(k=>$('criteres').querySelector('[data-k='+k+']').textContent)
 const TAILLES=['480p','720p','1080p','4K']
 const taille=it=>{ const t=it.thumb||it.dim; return t&&definition(...t.split('x').map(Number)) }
-// Une vidéo dont la taille ne se lit pas dans le fichier passe : l'écran la mesure en la chargeant, puis la retire au besoin.
-const montre=(k,it)=>(!classe||etoileDe(it))&&(!choisis.size||choisis.has(it.decision||''))&&(!tailles.size||k==='video'&&it.gone===undefined&&(!taille(it)||tailles.has(taille(it))))
+// Une vidéo dont la taille ne se lit pas dans le fichier (dim vide) passe : l'écran la mesure en la chargeant, puis la retire au besoin.
+const montre=(k,it)=>(!classes.size||etoileDe(it)>0)&&(!choisis.size||choisis.has(it.decision||''))&&(!tailles.size||k==='video'&&it.gone===undefined&&(taille(it)?tailles.has(taille(it)):it.dim===''))
 function touches(noms){ const z=$('tailles'); for(const t of noms){ if([...z.children].some(b=>b.dataset.t===t)) continue
     const b=document.createElement('button'); b.dataset.t=b.textContent=t; b.setAttribute('aria-pressed',false); b.onclick=()=>cocherFiltre(tailles,t); z.append(b) }
   z.append(...[...z.children].sort((a,b)=>rangTaille(a.dataset.t)-rangTaille(b.dataset.t))) }
 const rangTaille=t=>t.endsWith('K')?parseInt(t)*540:parseInt(t)
 function cocherFiltre(l,v){ if(!l.delete(v)) l.add(v); filtres() }
 function filtres(){ for(const b of $('filtres').querySelectorAll('[data-t],[data-f]')) b.setAttribute('aria-pressed',b.dataset.t?tailles.has(b.dataset.t):choisis.has(b.dataset.f))
-  $('toutMontrer').hidden=!filtrer(); combien={video:24,image:24}; lister() }
+  $('toutMontrer').hidden=!filtrer(); combien={video:24,image:24}; montrer() }
 for(const b of $('filtres').querySelectorAll('[data-f]')) b.onclick=()=>cocherFiltre(choisis,b.dataset.f)
-$('toutMontrer').onclick=()=>{ choisis.clear(); tailles.clear(); classer('') }
+$('toutMontrer').onclick=()=>{ choisis.clear(); tailles.clear(); classes.clear(); classer() }
 touches(TAILLES)
 // La liste se relit quand on revient sur la fenêtre : une vidéo téléchargée entre-temps y apparaît.
 let vus='', liste=null, encore=false
 // Demandée pendant qu'elle se lit déjà, elle se relit après : un dossier ajouté à ce moment-là se montre quand même.
 function lister(){ encore=true; return liste??=(async()=>{ try{ while(encore){ encore=false; await relire() } }finally{ liste=null; jumeler() } })() }
+// Le disque n'est lu qu'ici. Les filtres, le classement et « Voir plus » piochent dans ce qui a été lu : ils répondent aussitôt, quelle que soit la taille du dossier.
+let parcours=null, peinte=0, aCharger=[], charge
 async function relire(){
-  let r; try{ const q=await api('/api/settings'); lieux=q.places; plis??=q.folded; r=await api('/api/recents?video='+combien.video+'&image='+combien.image+(filtrer()?'&all=1':'')+(tailles.size?'&sizes=1':'')) }catch(e){ if(!vus) $('recents').textContent=tr('Liste impossible à lire : ','The list could not be read: ')+e.message; return }
-  const trouves={video:r.video.length,image:r.image.length}
-  touches(new Set(r.video.map(taille).filter(Boolean))); if(filtrer()) for(const k in trouves){ const l=r[k].filter(it=>montre(k,it)); trouves[k]=l.length; if(classe) l.sort((a,b)=>etoileDe(b)-etoileDe(a)||b.mean-a.mean); r[k]=l.slice(0,combien[k]) }
-  const s=JSON.stringify([r,lieux,trouves,filtrer(),classe]); if(s===vus||$('accueil').hidden) return; vus=s
-  const zone=$('recents'), posees=new Map([...zone.querySelectorAll('.voile')].map(v=>[v.dataset.id,v])), dessins=new Map([...zone.querySelectorAll('.vue>[src]')].map(m=>[m.dataset.de,m])); zone.textContent='' // une question posée reste sur sa prise
+  try{ const q=await api('/api/settings'); lieux=q.places; plis??=q.folded; parcours=await api('/api/recents?all=1&video='+combien.video+'&image='+(combien.image+200)) }catch(e){ if(!vus) $('recents').textContent=tr('Liste impossible à lire : ','The list could not be read: ')+e.message; return }
+  montrer(); relever()
+}
+// Les tailles que l'app ne connaît pas encore se lisent dans les fichiers, par petits lots, pendant que la liste est déjà là.
+let releve=false
+const aMesurer=()=>parcours.video.filter(it=>it.gone===undefined&&!it.thumb&&it.dim===undefined)
+async function relever(){ if(releve) return; releve=true; try{ for(let l;(l=aMesurer().slice(0,60)).length;){ const d=await api('/api/sizes',{ids:l.map(it=>it.id)}); for(const it of parcours.video) if(it.id in d) it.dim??=d[it.id]
+    if(tailles.size||!aMesurer().length) montrer() } }catch(e){ console.warn(e) }finally{ releve=false } }
+function montrer(){
+  if(!parcours||$('accueil').hidden) return
+  const r={...parcours}, trouves={}, lit=tailles.size>0&&aMesurer().length>0
+  touches(new Set(r.video.map(taille).filter(Boolean)))
+  for(const k of ['video','image']){ const l=parcours[k].filter(it=>montre(k,it)); trouves[k]=l.length+(montre(k,{})?(r.total[k]||0)-parcours[k].length:0) // des images restées sur le disque, on ne sait que le nombre : aucune n'est jugée
+    if(classes.size) l.sort((a,b)=>etoileDe(b)-etoileDe(a)||etoilesDe(b).length-etoilesDe(a).length||b.mean-a.mean); r[k]=filtrer()?l.slice(0,combien[k]):l.filter((it,i)=>i<combien[k]||it.done) }
+  const s=JSON.stringify([r,lieux,trouves,filtrer(),[...classes],classes.size&&[...r.video,...r.image].map(etoileDe),lit],(k,v)=>k==='stars'||k==='dim'?undefined:v); if(s===vus) return; vus=s
+  const vite=performance.now()-peinte<400; peinte=performance.now(); clearTimeout(charge); aCharger=[]
+  const zone=$('recents'), posees=new Map([...zone.querySelectorAll('.voile')].map(v=>[v.dataset.id,v])), dessins=new Map([...zone.querySelectorAll('.vue>[src]')].map(m=>[m.dataset.de,m])); const avant=[...zone.querySelectorAll('.vue video')]; zone.textContent='' // une question posée reste sur sa prise
   for(const [k,titre] of [['video',tr('Dernières vidéos','Latest videos')],['image',tr('Dernières images','Latest images')]]){
     if(!r[k].length) continue
     const h=document.createElement('h2'), t=document.createElement('button'), g=document.createElement('div'), voir=document.createElement('button'); g.className='grille'
-    t.className='pli'; t.textContent=classe?(k==='video'?tr('Meilleures vidéos, ','Best videos, '):tr('Meilleures images, ','Best images, '))+$('meilleures').textContent.toLowerCase():titre; const nb=document.createElement('small'); nb.textContent=filtrer()?trouves[k].toLocaleString(PAYS)+tr(' sur ',' of ')+r.total[k].toLocaleString(PAYS):r.total[k].toLocaleString(PAYS)+(r.rated[k]?tr(', dont '+r.rated[k]+(r.rated[k]>1?' notées':' notée'),', '+r.rated[k]+' rated'):''); t.append(nb); h.append(t)
-    voir.className='plus'; voir.textContent=tr('Voir plus','Show more'); voir.onclick=()=>{ combien[k]+=48; lister() }
+    t.className='pli'; t.textContent=classes.size?(k==='video'?tr('Meilleures vidéos, ','Best videos, '):tr('Meilleures images, ','Best images, '))+parQuoi().join(' + ').toLowerCase():titre; const nb=document.createElement('small'); nb.textContent=filtrer()?trouves[k].toLocaleString(PAYS)+tr(' sur ',' of ')+r.total[k].toLocaleString(PAYS)+(lit?tr(', je lis encore les tailles',', still reading the sizes'):''):r.total[k].toLocaleString(PAYS)+(r.rated[k]?tr(', dont '+r.rated[k]+(r.rated[k]>1?' notées':' notée'),', '+r.rated[k]+' rated'):''); t.append(nb); h.append(t)
+    voir.className='plus'; voir.textContent=tr('Voir plus','Show more'); voir.onclick=()=>{ combien[k]+=48; montrer(); lister() }
     const pli=()=>{ t.setAttribute('aria-expanded',!plis[k]); g.hidden=!!plis[k]; voir.hidden=!!plis[k]||(filtrer()?trouves:r.total)[k]<=r[k].length }; pli()
     t.onclick=()=>{ plis[k]=!plis[k]; pli(); api('/api/settings',{folded:{[k]:plis[k]}}).catch(e=>toast(e.message)) }
     for(const it of r[k]){
       const parti=it.gone!==undefined, b=document.createElement('button'), c=document.createElement('div'); c.className='case'; c.dataset.id=it.id; b.className='carte'+(parti?' parti':'')+(it.seen?' vu':'')+(it.done?' fait':'')+(it.decision?' '+it.decision:''); b.title=it.dir+'\\'+it.name
       const v=document.createElement('span'); v.className='vue'
       const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'&&!parti&&!it.thumb?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
-      if(deja); else if(parti){ m.alt=''; if(it.gone) m.src='/image/'+it.id+'/'+it.gone } else if(it.thumb){ m.alt=''; m.src='/vignette/'+it.id } else if(k==='video'){m.preload='metadata';m.muted=true;const src='/media/'+it.id+'#t=1'; if(g.childElementCount<24) m.src=src; else{ m.dataset.src=src; tardives.observe(m) } m.addEventListener('loadeddata',()=>{ marquer(v,m.videoWidth,m.videoHeight); figer(m,it.id).then(()=>{ if(tailles.size&&!taille(it)) lister() }) },{once:true})}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
+      if(deja); else if(parti){ m.alt=''; if(it.gone) m.src='/image/'+it.id+'/'+it.gone } else if(it.thumb){ m.alt=''; m.src='/vignette/'+it.id } else if(k==='video'){m.preload='metadata';m.muted=true;const src='/media/'+it.id+'#t=1'; m.dataset.src=src; g.childElementCount<24?aCharger.push(m):tardives.observe(m); m.addEventListener('loadeddata',()=>{ marquer(v,m.videoWidth,m.videoHeight); figer(m,it.id); const x=parcours.video.find(v=>v.id===it.id); if(x&&!taille(x)){ x.dim=m.videoWidth+'x'+m.videoHeight; if(tailles.size) montrer() } },{once:true})}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
       v.append(m); if(k==='video'&&!parti&&(it.thumb||m.videoWidth)) marquer(v,...it.thumb?it.thumb.split('x').map(Number):[m.videoWidth,m.videoHeight])
-      const etoile=classe?etoileDe(it):it.mean; if(it.decision||etoile){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(etoile){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,etoile.toLocaleString(PAYS)) } v.append(a) }
+      const etoile=classes.size?Math.round(etoileDe(it)*10)/10:it.mean; if(it.decision||etoile){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(etoile){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,etoile.toLocaleString(PAYS)) } v.append(a) }
       const n=document.createElement('b'); n.textContent=it.name
       const s=document.createElement('small'); s.textContent=new Date(it.mod*1000).toLocaleString(PAYS,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', '+it.dir
       b.append(v,n,s)
@@ -510,12 +527,15 @@ async function relire(){
     }
     zone.append(h,g,voir)
   }
+  // Une vidéo qui n'est plus montrée se referme ; les nouvelles s'ouvrent quand les clics se calment. Sans ça, dix clics de suite en ouvrent des centaines.
+  for(const m of avant) if(!m.isConnected){ tardives.unobserve(m); vider(m) }
+  const poser=()=>{ for(const m of aCharger) m.src=m.dataset.src; aCharger=[] }; if(vite) charge=setTimeout(poser,250); else poser()
   const la=new Set([...r.video,...r.image].map(x=>x.id)); for(const id of coches) if(!la.has(id)) coches.delete(id)
   peindre()
   if(r.cut){const c=document.createElement('p');c.textContent=tr('Beaucoup de dossiers à parcourir : un fichier rangé très profond peut manquer ici. Dans ce cas, passe par « Charger une vidéo ».','Many folders to go through: a file stored very deep may be missing here. In that case, use “Load a video”.');zone.append(c)}
   if(!lieux.length){ const p=document.createElement('p'), b=document.createElement('button'); p.textContent=tr('Pour commencer, donne à l\'app le dossier où tu ranges tes rendus. Elle ne verra que celui-là et ce qu\'il contient ; tes notes iront dedans, dans « NOTES_RENDUS ».','To start, give the app the folder where you keep your renders. It will only see that one and what is inside it; your notes will go there, in “NOTES_RENDUS”.')
     b.className='fort'; b.textContent=tr('Choisir mon dossier','Choose my folder'); b.onclick=ajouterDossier; zone.prepend(p,b) }
-  else if(!zone.firstChild&&filtrer()) zone.innerHTML='<p>'+(classe?tr('Rien de noté là-dessus.','Nothing rated on this.'):tr('Rien avec ces filtres.','Nothing matches these filters.'))+'</p>'
+  else if(!zone.firstChild&&filtrer()) zone.innerHTML='<p>'+(lit?tr('Je lis les tailles…','Reading the sizes…'):classes.size?tr('Rien de noté là-dessus.','Nothing rated on this.'):tr('Rien avec ces filtres.','Nothing matches these filters.'))+'</p>'
   else if(!zone.firstChild) zone.innerHTML='<p>'+tr('Aucune vidéo ni image dans les dossiers regardés. Charge un fichier avec le bouton violet, glisse-le ici, ou ajoute un dossier dans « Réglages ».','No video or image in the folders the app looks in. Load a file with the purple button, drop it here, or add a folder in “Settings”.')+'</p>'
 }
 
@@ -539,11 +559,12 @@ async function regarder(id){
   const v=document.createElement('video'), l=new Uint8Array(8*576), attendre=(quoi,ms)=>new Promise((f,non)=>{ const t=setTimeout(()=>non(new Error('trop long')),ms); v.addEventListener(quoi,()=>{ clearTimeout(t); f() },{once:true}); v.addEventListener('error',()=>{ clearTimeout(t); non(new Error('illisible')) },{once:true}) })
   v.muted=true; v.preload='auto'
   try{ v.src='/media/'+id; await attendre('loadeddata',15000); const d=Math.max(1,Math.round(v.duration))
-    for(let i=0;i<8;i++){ const la=attendre('seeked',15000); v.currentTime=Math.min((i+.5)/8*d+1/48,v.duration-.05); await la; const f=await imageDe(v); try{ l.set(await reduire(f),i*576) }finally{ f.close() } }
+    let f=await imageDe(v), avant=f.timestamp; f.close()
+    for(let i=0;i<8;i++){ const la=attendre('seeked',15000); v.currentTime=Math.min((i+.5)/8*d+1/48,v.duration-.05); await la; f=await imageDe(v,avant); avant=f.timestamp; try{ l.set(await reduire(f),i*576) }finally{ f.close() } }
     return l
   }catch(e){ return e.message==='illisible'?new Uint8Array(0):null }finally{ vider(v) } }
-// Sous Windows, l'image peut manquer un instant alors que le lecteur se dit prêt.
-async function imageDe(v){ for(let n=0;;n++) try{ return new VideoFrame(v) }catch(e){ if(n===20) throw e; await new Promise(f=>setTimeout(f,50)) } }
+// Le lecteur se dit prêt un peu trop tôt : l'image peut manquer encore, ou être celle d'avant. On attend la nouvelle.
+async function imageDe(v,avant){ for(let n=0;;n++){ try{ const f=new VideoFrame(v); if(f.timestamp!==avant) return f; f.close() }catch(e){} if(n===100) throw new Error('trop long'); await new Promise(f=>setTimeout(f,50)) } }
 // Une image réduite à 32 x 18 gris, chacun la moyenne de sa case. Le gris se prend tel qu'il est dans le fichier : à l'écran, les couleurs du 480p et du 1080p suivent deux normes, et le même gris n'y donne pas la même.
 async function reduire(f){
   const {width:L,height:H}=f.visibleRect, l=new Float64Array(576), n=new Uint32Array(576); let gris, large=L, a=1, b=0
@@ -646,7 +667,8 @@ addEventListener('keydown',e=>{ if(e.key==='Escape') fermerMenu() },true)
 const immobile=matchMedia('(prefers-reduced-motion: reduce)')
 addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; const s=immobile.matches?1:b.offsetWidth>200?.97:.88
   b.animate([{scale:s,outline:'3px solid #da8cff',outlineOffset:'0px'},{scale:1,outline:'3px solid #da8cff00',outlineOffset:'8px'}],{duration:320,easing:'ease-out'}) },true)
-addEventListener('blur',fermerMenu); $('accueil').addEventListener('scroll',fermerMenu); $('menu').oncontextmenu=e=>e.preventDefault()
+addEventListener('blur',fermerMenu); $('accueil').addEventListener('scroll',()=>{ $('menu').hidden=true; placerCriteres() }); // un choix qui raccourcit la liste la fait remonter : le menu des critères reste ouvert, contre son bouton
+ $('menu').oncontextmenu=e=>e.preventDefault()
 // La note du rendu entier se copie d'une vignette à l'autre. Sur un rendu déjà noté, rien ne change sans un oui.
 let copiee=null
 $('menuCopier').onclick=async()=>{ fermerMenu(); const it=choisi
@@ -1193,11 +1215,14 @@ function rendre(tout=true){
 }
 const STYLES=[['Animé, 3D peinte','Animated, painted 3D'],['Animé, 3D lisse','Animated, smooth 3D'],['Animé, dessin 2D','Animated, 2D drawing'],['Prise de vue réelle','Live action'],['Autre','Other']]
 const CRITERES=[['prompt','Fidèle à ma demande','Matches my request'],['lumiere','Lumière','Lighting'],['qualite','Qualité graphique','Visual quality'],['decor','Rendu du décor','Environment rendering'],['objets','Fidélité objets et décor','Props and set accuracy'],['scene','Mise en scène','Directing'],['jeu','Jeu d\'acteur','Acting'],['comedien','Fidélité du comédien','Actor likeness'],['coherence','Cohérence et logique','Consistency and logic'],['physique','Physique','Physics']] // les mêmes que dans Rendu.cs
-for(const [k,fr,en] of [['globale','Note globale','Overall mark'],...CRITERES]){ const b=dire(document.createElement('button'),fr,en); b.dataset.k=k; b.setAttribute('role','menuitemradio'); b.setAttribute('aria-checked',false); b.onclick=()=>{ fermerMenu(); classer(classe===k?'':k) }; $('criteres').append(b) } // recliquer l'enlève
-function classer(k){ classe=k; const b=$('meilleures'), c=k&&$('criteres').querySelector('[data-k='+k+']'); b.setAttribute('aria-pressed',!!k); dire(b,c?c.dataset.fr:'Meilleures notes',c?c.dataset.en:'Best rated')
-  for(const x of $('criteres').children) x.setAttribute('aria-checked',x===c); filtres() }
-$('meilleures').onclick=()=>{ const m=$('criteres'), r=$('meilleures').getBoundingClientRect(); if(!m.hidden) return fermerMenu(); m.hidden=false
-  m.style.left=clamp(r.left,0,innerWidth-m.offsetWidth-4)+'px'; m.style.top=clamp(r.bottom+6,0,innerHeight-m.offsetHeight-4)+'px'; (m.querySelector('[aria-checked=true]')||m.firstChild).focus({focusVisible:false}) }
+for(const [k,fr,en] of [['globale','Note globale','Overall mark'],...CRITERES]){ const b=dire(document.createElement('button'),fr,en); b.dataset.k=k; b.setAttribute('role','menuitemcheckbox'); b.setAttribute('aria-checked',false); b.onclick=()=>classer(k); $('criteres').append(b) }
+// Un critère s'ajoute aux autres, recliqué il s'enlève ; la note globale les compte déjà tous, elle va seule. Le menu reste ouvert, on en coche d'autres.
+function classer(k){ if(k&&!classes.delete(k)){ if(k==='globale') classes.clear(); else classes.delete('globale'); classes.add(k) }
+  const b=$('meilleures'), l=[...$('criteres').children].filter(x=>classes.has(x.dataset.k)), n=l.length; b.setAttribute('aria-pressed',n>0)
+  dire(b,!n?'Meilleures notes':n<3?l.map(x=>x.dataset.fr).join(' + '):n+' critères',!n?'Best rated':n<3?l.map(x=>x.dataset.en).join(' + '):n+' criteria')
+  for(const x of $('criteres').children) x.setAttribute('aria-checked',classes.has(x.dataset.k)); filtres() }
+function placerCriteres(){ const m=$('criteres'), r=$('meilleures').getBoundingClientRect(); m.style.left=clamp(r.left,0,innerWidth-m.offsetWidth-4)+'px'; m.style.top=clamp(r.bottom+6,0,innerHeight-m.offsetHeight-4)+'px' }
+$('meilleures').onclick=()=>{ const m=$('criteres'); if(!m.hidden) return fermerMenu(); m.hidden=false; placerCriteres(); (m.querySelector('[aria-checked=true]')||m.firstChild).focus({focusVisible:false}) }
 for(const [k,en] of STYLES) $('genre').add(dire(new Option('',k),k,en))
 for(const [k,fr,en] of CRITERES){
   const l=document.createElement('div'); l.className='critere'; l.dataset.k=k; l.setAttribute('role','group'); dire(l,fr,en,'aria-label')
