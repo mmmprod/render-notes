@@ -223,7 +223,7 @@ static partial class Program
         Image("meme_plan");
         var vues = app.Textes("return " + System.Text.Json.JsonSerializer.Serialize(prises) + ".map(n=>[...document.querySelectorAll('.case')].find(c=>c.querySelector('b').textContent===n+'.mp4').innerText.replace(/\\s+/g,' '))");
         Fait("même plan : " + string.Join(" | ", vues));
-        Fait("l'image donnée par le lecteur : " + app.Js("const v=document.createElement('video');v.muted=true;v.src='/media/'+(await api('/api/recents?video=99')).video.find(x=>x.name==='prise 480.mp4').id;await new Promise(f=>v.onloadeddata=f);const i=new VideoFrame(v),d=i.format+', norme '+i.colorSpace.matrix;i.close();vider(v);return d"));
+        Fait("l'image donnée par le lecteur : " + app.Js("const v=document.createElement('video');v.muted=true;v.src='/media/'+(await api('/api/recents?video=99')).video.find(x=>x.name==='prise 480.mp4').id;v.preload='auto';await new Promise(f=>v.onloadeddata=f);const i=await imageDe(v),d=i.format+', norme '+i.colorSpace.matrix;i.close();vider(v);return d"));
         Vrai(vues[1].Contains("★ 4") && vues[1].Contains("prise 480.mp4"), "la note reprise ne se voit pas");
         Vrai(!vues[2].Contains("★") && !vues[2].Contains("prise 480"), "une autre sortie a reçu la note, ou la question");
         Vrai(!Directory.Exists(Path.Combine(notes, "autre sortie")), "une autre sortie a des notes");

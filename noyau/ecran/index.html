@@ -531,17 +531,19 @@ async function comparer(){
   for(let avant='';;){
     const r=await api('/api/same',{}); if(r.same||r.maybe!==douteuses){ douteuses=r.maybe; vus=''; await lister() }
     const suite=r.look.join(); if(!suite||suite===avant) return; avant=suite // rien de neuf depuis la dernière fois : on s'arrête là
-    for(const id of r.look){ if(!auCalme()) return; await api('/api/look?id='+id,await regarder(id),true) }
+    for(const id of r.look){ if(!auCalme()) return; const vu=await regarder(id); if(vu) await api('/api/look?id='+id,vu,true) }
   } }
 let douteuses=0
-// Huit instants, au milieu d'une image : les deux définitions montrent alors la même. Rien si la vidéo ne s'ouvre pas.
+// Huit instants, au milieu d'une image : les deux définitions montrent alors la même. Vide si la vidéo ne s'ouvre pas, rien si elle tarde : une autre fois.
 async function regarder(id){
   const v=document.createElement('video'), l=new Uint8Array(8*576), attendre=(quoi,ms)=>new Promise((f,non)=>{ const t=setTimeout(()=>non(new Error('trop long')),ms); v.addEventListener(quoi,()=>{ clearTimeout(t); f() },{once:true}); v.addEventListener('error',()=>{ clearTimeout(t); non(new Error('illisible')) },{once:true}) })
   v.muted=true; v.preload='auto'
   try{ v.src='/media/'+id; await attendre('loadeddata',15000); const d=Math.max(1,Math.round(v.duration))
-    for(let i=0;i<8;i++){ const la=attendre('seeked',15000); v.currentTime=Math.min((i+.5)/8*d+1/48,v.duration-.05); await la; const f=new VideoFrame(v); try{ l.set(await reduire(f),i*576) }finally{ f.close() } }
+    for(let i=0;i<8;i++){ const la=attendre('seeked',15000); v.currentTime=Math.min((i+.5)/8*d+1/48,v.duration-.05); await la; const f=await imageDe(v); try{ l.set(await reduire(f),i*576) }finally{ f.close() } }
     return l
-  }catch(e){ return new Uint8Array(0) }finally{ vider(v) } }
+  }catch(e){ return e.message==='illisible'?new Uint8Array(0):null }finally{ vider(v) } }
+// Sous Windows, l'image peut manquer un instant alors que le lecteur se dit prêt.
+async function imageDe(v){ for(let n=0;;n++) try{ return new VideoFrame(v) }catch(e){ if(n===20) throw e; await new Promise(f=>setTimeout(f,50)) } }
 // Une image réduite à 32 x 18 gris, chacun la moyenne de sa case. Le gris se prend tel qu'il est dans le fichier : à l'écran, les couleurs du 480p et du 1080p suivent deux normes, et le même gris n'y donne pas la même.
 async function reduire(f){
   const {width:L,height:H}=f.visibleRect, l=new Float64Array(576), n=new Uint32Array(576); let gris, large=L, a=1, b=0
