@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }} # a push to « candidate » never stops a release
   cancel-in-progress: true
 
 jobs:
