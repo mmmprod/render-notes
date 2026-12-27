@@ -319,8 +319,17 @@ textarea::placeholder{color:#a8a8a8}
 <script>
 'use strict'
 // Deux langues. Le programme écrit la bonne dans <html lang> ; chaque texte porte les deux côte à côte.
-const anglais=document.documentElement.lang==='en', tr=(fr,en)=>anglais?en:fr, PAYS=anglais?'en-US':'fr-FR'
-if(anglais) for(const e of document.querySelectorAll('*')) for(const a of [...e.attributes]) if(a.name==='data-en') e.textContent=a.value; else if(a.name.startsWith('data-en-')) e.setAttribute(a.name.slice(8),a.value)
+let anglais, PAYS
+const tr=(fr,en)=>anglais?en:fr
+// data-en : le texte anglais ; data-en-title : l'infobulle anglaise. Le français, d'abord dans la page, est gardé à côté (data-fr) pour pouvoir y revenir.
+function parler(l){
+  document.documentElement.lang=l; anglais=l==='en'; PAYS=anglais?'en-US':'fr-FR'
+  for(const e of document.querySelectorAll('*')) for(const {name,value} of [...e.attributes]) if(name==='data-en'||name.startsWith('data-en-')){
+    const quoi=name.slice(8), garde='data-fr'+name.slice(7); if(!e.hasAttribute(garde)) e.setAttribute(garde,quoi?e.getAttribute(quoi):e.textContent)
+    const t=anglais?value:e.getAttribute(garde); if(quoi) e.setAttribute(quoi,t); else e.textContent=t }
+}
+parler(document.documentElement.lang)
+const dire=(e,fr,en,quoi='')=>{ e.setAttribute('data-fr'+(quoi&&'-'+quoi),fr); e.setAttribute('data-en'+(quoi&&'-'+quoi),en); if(quoi) e.setAttribute(quoi,tr(fr,en)); else e.textContent=tr(fr,en); return e }
 const $=id=>document.getElementById(id), win=Math.random().toString(36).slice(2)
 const scene=$('scene'), cv=scene.querySelector('canvas'), cx=cv.getContext('2d')
 let cur=null            // rendu ouvert
@@ -359,7 +368,7 @@ function lister(){ encore=true; return liste??=(async()=>{ try{ while(encore){ e
 async function relire(){
   let r; try{ const q=await api('/api/settings'); lieux=q.places; plis??=q.folded; r=await api('/api/recents?video='+combien.video+'&image='+combien.image) }catch(e){ if(!vus) $('recents').textContent=tr('Liste impossible à lire : ','The list could not be read: ')+e.message; return }
   const s=JSON.stringify([r,lieux]); if(s===vus||$('accueil').hidden) return; vus=s
-  const zone=$('recents'), posees=new Map([...zone.querySelectorAll('.voile')].map(v=>[v.dataset.id,v])); zone.textContent='' // une question posée reste sur sa prise
+  const zone=$('recents'), posees=new Map([...zone.querySelectorAll('.voile')].map(v=>[v.dataset.id,v])), dessins=new Map([...zone.querySelectorAll('.vue>[src]')].map(m=>[m.dataset.de,m])); zone.textContent='' // une question posée reste sur sa prise
   for(const [k,titre] of [['video',tr('Dernières vidéos','Latest videos')],['image',tr('Dernières images','Latest images')]]){
     if(!r[k].length) continue
     const h=document.createElement('h2'), t=document.createElement('button'), g=document.createElement('div'), voir=document.createElement('button'); g.className='grille'
@@ -370,8 +379,8 @@ async function relire(){
     for(const it of r[k]){
       const b=document.createElement('button'), c=document.createElement('div'); c.className='case'; c.dataset.id=it.id; b.className='carte'+(it.seen?' vu':'')+(it.done?' fait':''); b.title=it.dir+'\\'+it.name
       const v=document.createElement('span'); v.className='vue'
-      const m=document.createElement(k==='video'?'video':'img')
-      if(k==='video'){m.preload='metadata';m.muted=true;m.src='/media/'+it.id+'#t=1'}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
+      const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
+      if(deja); else if(k==='video'){m.preload='metadata';m.muted=true;m.src='/media/'+it.id+'#t=1'}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
       v.append(m)
       const n=document.createElement('b'); n.textContent=it.name
       const s=document.createElement('small'); s.textContent=new Date(it.mod*1000).toLocaleString(PAYS,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', '+it.dir
@@ -538,7 +547,11 @@ async function reglages(q,muet){ let r; try{ r=await api('/api/settings',q) }cat
   if(r.warn) toast(r.warn,12000); if(!muet&&!$('reglages').open) $('reglages').showModal(); lieux=r.places; if(q){ vus=''; lister() } }
 let lieux=[]
 const choisir=async()=>{ try{ return (await api('/api/folder',{})).path }catch(e){ toast(e.message) } }
-for(const b of $('langues').children){ b.setAttribute('aria-pressed',b.lang===document.documentElement.lang); b.onclick=async()=>{ if(b.lang===document.documentElement.lang) return; try{ await api('/api/settings',{lang:b.lang}); location.reload() }catch(e){ toast(e.message,9000) } } }
+for(const b of $('langues').children){ b.setAttribute('aria-pressed',b.lang===document.documentElement.lang); b.onclick=async()=>{ if(b.lang===document.documentElement.lang) return
+  try{ await api('/api/settings',{lang:b.lang}) }catch(e){ return toast(e.message,9000) }
+  // tout change sur place : les réglages restent ouverts, la liste, sa position et les prises cochées aussi
+  parler(b.lang); for(const x of $('langues').children) x.setAttribute('aria-pressed',x===b); $('toast').hidden=true
+  for(const v of document.querySelectorAll('.voile')) v.remove(); decider(); haut=$('accueil').scrollTop; await Promise.all([accueil(),reglages(undefined,true)]) } }
 $('versReglages').onclick=()=>reglages()
 $('finReglages').onclick=()=>$('reglages').close()
 $('changerNotes').onclick=async()=>{ const p=await choisir(); if(p) reglages({notes:p}) }
@@ -828,7 +841,7 @@ function dessine(){
 /* ---------- raccord : deux plans côte à côte ---------- */
 // Le mot français est celui des fichiers de notes ; l'anglais n'est que pour l'écran et NOTES.md.
 const SOUCIS=[['Il manque','Missing'],['En trop','Extra'],['Position','Position'],['Regard','Eyeline'],['Geste','Action'],['Entrée ou sortie','Entrance or exit'],['Costume','Wardrobe'],['Accessoire','Prop'],['Décor','Set'],['Lumière','Lighting'],['Visage','Face'],['Faux raccord dans l\'axe','Bad cut on axis'],['Saut d\'axe','Crossed the line']], souci=k=>tr(k,(SOUCIS.find(x=>x[0]===k)||[k,k])[1])
-for(const [t] of SOUCIS){ const b=document.createElement('button'); b.textContent=souci(t); b.dataset.k=t; b.setAttribute('aria-pressed',false)
+for(const [t] of SOUCIS){ const b=document.createElement('button'); dire(b,...SOUCIS.find(x=>x[0]===t)); b.dataset.k=t; b.setAttribute('aria-pressed',false)
   b.onclick=()=>{ const c=coupe(); if(!c) return; const l=c.kinds; if(l.includes(t)) l.splice(l.indexOf(t),1); else l.push(t); c.kinds=SOUCIS.map(x=>x[0]).filter(x=>l.includes(x)); b.blur(); rendre(false); save() }; $('soucis').append(b) }
 const ou=(k,c)=>k==='video'?tr('image ','frame ')+(c.frame+1)+', '+clock(c.time):tr('image fixe','still image')
 const nomPlan=(r,n,i)=>'N'+String(i).padStart(2,'0')+'_F'+String(n.frame+1).padStart(4,'0')+'_avant.jpg'
@@ -990,12 +1003,12 @@ function rendre(tout=true){
   marqueIci(); bilan()
 }
 const STYLES=[['Animé, 3D peinte','Animated, painted 3D'],['Animé, 3D lisse','Animated, smooth 3D'],['Animé, dessin 2D','Animated, 2D drawing'],['Prise de vue réelle','Live action'],['Autre','Other']]
-const CRITERES=[['prompt',tr('Suivi du prompt','Prompt adherence')],['lumiere',tr('Lumière','Lighting')],['qualite',tr('Qualité graphique','Visual quality')],['decor',tr('Rendu du décor','Environment rendering')],['scene',tr('Mise en scène','Directing')],['jeu',tr('Jeu d\'acteur','Acting')],['coherence',tr('Cohérence et logique','Consistency and logic')],['physique',tr('Physique','Physics')]] // les mêmes que dans Rendu.cs
-for(const [k,en] of STYLES) $('genre').add(new Option(tr(k,en),k))
-for(const [k,t] of CRITERES){
-  const l=document.createElement('div'); l.className='critere'; l.dataset.k=k; l.setAttribute('role','group'); l.setAttribute('aria-label',t)
-  const s=document.createElement('span'); s.textContent=t; l.append(s)
-  for(let i=1;i<=5;i++){ const b=document.createElement('button'); b.textContent='★'; b.setAttribute('aria-label',i+tr(' sur 5',' out of 5')); b.title=i+tr(' sur 5. Reclique pour effacer.',' out of 5. Click again to clear.')
+const CRITERES=[['prompt','Suivi du prompt','Prompt adherence'],['lumiere','Lumière','Lighting'],['qualite','Qualité graphique','Visual quality'],['decor','Rendu du décor','Environment rendering'],['scene','Mise en scène','Directing'],['jeu','Jeu d\'acteur','Acting'],['coherence','Cohérence et logique','Consistency and logic'],['physique','Physique','Physics']] // les mêmes que dans Rendu.cs
+for(const [k,en] of STYLES) $('genre').add(dire(new Option('',k),k,en))
+for(const [k,fr,en] of CRITERES){
+  const l=document.createElement('div'); l.className='critere'; l.dataset.k=k; l.setAttribute('role','group'); dire(l,fr,en,'aria-label')
+  l.append(dire(document.createElement('span'),fr,en))
+  for(let i=1;i<=5;i++){ const b=document.createElement('button'); b.textContent='★'; dire(b,i+' sur 5',i+' out of 5','aria-label'); dire(b,i+' sur 5. Reclique pour effacer.',i+' out of 5. Click again to clear.','title')
     b.onclick=()=>{ if(!cur) return; const g=bilanDe(), e=g.stars||(g.stars={}); if(e[k]===i) delete e[k]; else e[k]=i; delete g.score; b.blur(); bilan(); save() }
     l.append(b) }
   l.append(document.createElement('i')); $('etoiles').append(l)
