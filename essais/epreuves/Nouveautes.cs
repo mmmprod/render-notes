@@ -68,8 +68,24 @@ static partial class Program
         Fait("second dossier ajouté dans les réglages, ses vidéos sont dans la liste : " + app.Textes("return [[...document.querySelectorAll('#ouChercher span')].map(x=>x.textContent).join(' ; ')]")[0]);
         app.Cliquer("$('finReglages')");
         app.Js("await reglages({places:[" + Mot(rendus) + "]},true)");
-        File.Delete(Path.Combine(ailleurs, La));
         Liste("un seul dossier de nouveau", Dehors);
+        // « Changer » : l'autre dossier à la place du premier, puis le premier de nouveau ; seule la copie rangée avec les notes reste entre les deux
+        void Changer(string vers, string image)
+        {
+            app.Cliquer("$('versReglages')");
+            app.Jusque("$('reglages').open", 10, "les réglages ne s'ouvrent pas");
+            app.Cliquer("$('ouChercher').querySelector('button')");
+            Selecteur.Choisir(vers, () => { });
+            app.Jusque("lieux.length===1&&lieux[0]===" + Mot(vers), 30, "« Changer » n'a pas changé le dossier");
+            Image(image);
+            app.Cliquer("$('finReglages')");
+        }
+        Changer(ailleurs, "dossier_change");
+        app.Jusque("[...document.querySelectorAll('.carte b')].map(b=>b.textContent).sort().join('|')===" + Mot(string.Join("|", new[] { La, Dehors }.Order(StringComparer.Ordinal))), 20, "la liste ne se limite pas au nouveau dossier");
+        Fait("« Changer » : la liste ne montre plus que le nouveau dossier, et la vidéo chargée");
+        Changer(rendus, "dossier_remis");
+        File.Delete(Path.Combine(ailleurs, La));
+        Liste("le premier dossier remis", Dehors);
     }
 
     /// Clic droit sur une prise, puis « Effacer du disque » : rien avant l'avertissement, et rien dans la Corbeille après.
@@ -82,7 +98,7 @@ static partial class Program
         app.Cliquer(carte, true);
         app.Jusque("!$('menu').hidden", 10, "le clic droit n'ouvre pas le menu");
         Image("effacer_menu");
-        app.Cliquer("$('menu').firstChild");
+        app.Cliquer("$('menuEffacer')");
         app.Jusque("$('effacer').open&&!$('effacerOui').disabled", 90, "l'app n'a pas prévenu");
         Image("effacer_avertissement");
         Vrai(File.Exists(f), "la prise est partie avant l'avertissement");
@@ -90,7 +106,7 @@ static partial class Program
         app.Jusque("!$('effacer').open", 10, "« Annuler » ne referme pas l'avertissement");
         Vrai(File.Exists(f), "la prise est partie malgré « Annuler »");
         app.Cliquer(carte, true);
-        app.Cliquer("$('menu').firstChild");
+        app.Cliquer("$('menuEffacer')");
         app.Jusque("$('effacer').open&&!$('effacerOui').disabled", 90, "l'app n'a pas prévenu la seconde fois");
         app.Cliquer("$('effacerOui')");
         app.Jusque("!$('toast').hidden", 30, "l'app n'a rien dit");

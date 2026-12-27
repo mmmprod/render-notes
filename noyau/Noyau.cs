@@ -158,6 +158,9 @@ public sealed partial class Noyau
             if (q.Lieux is { } l)
             {
                 if (l.Find(p => disque.Voir(p) is not { Dossier: true }) is { } absent) throw new Refus(409, Tr("Dossier introuvable : ", "Folder not found: ") + absent);
+                if (lieux.Exists(a => !l.Exists(b => Dans(b, a)))) avis = Tr("Les rendus qui ne sont que dans l'ancien dossier ne s'affichent plus. Leurs notes sont gardées : elles reviennent si tu remets ce dossier.", "Renders that are only in the previous folder no longer show. Their notes are kept: they come back if you add that folder again.");
+                else if (l.Find(a => !lieux.Contains(a) && lieux.Exists(b => Dans(b, a))) is { } dedans && lieux.Find(b => Dans(b, dedans)) is { } tout)
+                    avis = Tr($"Ce dossier est déjà dans {tout}, que l'app regarde en entier. Pour ne voir que lui, retire {tout}.", $"This folder is already inside {tout}, which the app looks through entirely. To see only this one, remove {tout}.");
                 lieux = l;
                 if (l.Count > 0) notes ??= DansCeDossier(l[0]);
             }
@@ -327,14 +330,18 @@ public sealed partial class Noyau
                 if (disque.Voir(r.Fichier) is { Taille: > 0 } e) l.Add(new(nom, dossier, Genres.De(nom), e.Taille, Secondes(e.Modifie)));
             }
         l.AddRange(Parcourir(n, 7, 5, out coupe).Where(e => e.Genre != "" && !ranges.Contains(e.Cle)));
-        // Un rendu noté ne disparaît jamais de la liste, même rangé trop profond, effacé, ou sur un disque débranché.
+        // Un rendu noté d'un dossier regardé ne disparaît jamais de la liste, même rangé trop profond, effacé, ou sur un disque débranché.
+        // Celui d'un dossier que la personne a retiré n'y est plus ; ses notes restent, et reviennent avec le dossier.
         var la = l.Select(e => e.Cle).ToHashSet();
+        List<string> regardes;
+        lock (verrou) regardes = lieux;
         foreach (var (dossier, r) in n == null ? [] : Rendus(n))
         {
             var nom = Path.GetFileName(r.Fichier);
             lock (verrou) if (partis.ContainsKey(nom + r.Taille)) continue;
             if (!r.Traite || Genres.De(nom) is not { Length: > 0 } genre || !la.Add(nom + r.Taille)) continue;
             var chez = Path.GetDirectoryName(r.Fichier) ?? "";
+            if (!regardes.Exists(p => Dans(p, r.Fichier)) && chez != dossier) continue;
             if (disque.Voir(r.Fichier) is { Dossier: false } e && e.Taille == r.Taille) l.Add(new(nom, chez, genre, e.Taille, Secondes(e.Modifie)));
             else l.Add(new(nom, chez, genre, r.Taille, DateTime.TryParseExact(r.Change, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var quand) ? Secondes(quand) : 0, dossier));
         }

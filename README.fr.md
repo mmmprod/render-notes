@@ -46,7 +46,7 @@ Il faut Windows 10 64 bits (version 2004 ou plus récente) ou Windows 11. Pour d
 ## Pourquoi tu peux lui faire confiance
 
 - **Elle ne peut pas aller sur Internet.** L'app tourne enfermée par Windows et ne demande aucune permission, pas même Internet. C'est Windows qui bloque le reste.
-- **Elle ne voit que les dossiers que tu lui donnes**, dans la fenêtre de Windows. Ni tes documents, ni ton bureau.
+- **Elle ne voit que les dossiers que tu lui donnes**, dans la fenêtre de Windows, et ce qu'ils contiennent. Ni tes documents, ni ton bureau. Change ou retire un dossier dans *Réglages* : ses prises quittent la liste, leurs notes restent.
 - **L'installation ne laisse rien derrière elle.** Windows n'installe que des apps signées par un certificat qu'il connaît. Le [script](installer/install.ps1), court et commenté, lui fait accepter celui-ci le temps de l'installation, puis le retire. La clé qui signe est détruite après chaque construction : personne ne peut s'en resservir.
 - **Tu reçois ce que tu vois ici.** GitHub construit chaque version à partir de ce code, l'installe sur un Windows neuf, l'ouvre, et ne la publie qu'ensuite.
 

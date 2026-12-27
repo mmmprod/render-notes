@@ -46,7 +46,7 @@ Needs 64-bit Windows 10 (version 2004 or later) or Windows 11. To uninstall: Sta
 ## Why you can trust it
 
 - **It cannot go online.** The app runs in the Windows app sandbox and asks for no permission at all, not even Internet. Windows itself blocks the rest.
-- **It only sees the folders you give it**, through the Windows folder picker. Not your documents, not your desktop.
+- **It only sees the folders you give it**, through the Windows folder picker, and what is inside them. Not your documents, not your desktop. Change or remove a folder in *Settings*: its takes leave the list, their notes stay.
 - **The installer leaves nothing behind.** Windows only installs apps signed by a certificate it trusts. The [script](installer/install.ps1), which is short and commented, trusts this one while the app installs, then removes it. The signing key is destroyed after each build, so nobody can reuse it.
 - **You get what you see here.** GitHub builds each release from this code, installs it on a fresh Windows, opens it, and only then publishes it.
 

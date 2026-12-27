@@ -253,6 +253,7 @@ textarea::placeholder{color:#a8a8a8}
 .note .duo img{display:block;max-width:100%;max-height:170px;border-radius:5px;margin-bottom:6px}
 .note.ici{box-shadow:var(--plaque),0 0 0 2px var(--gras)}
 #toast{position:fixed;left:50%;bottom:170px;transform:translateX(-50%);background:linear-gradient(#fff,#dcdcdc);color:#222;padding:12px 18px;border-radius:10px;max-width:560px;box-shadow:inset 0 -2px 2px #0002,0 0 0 1px #161616,0 6px 12px #0008,0 18px 40px #0007}
+#reglages #toast{bottom:20px;pointer-events:none} /* jamais sur les boutons des réglages */
 #lire{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3.500v17l15-8.500z'/%3E%3C/svg%3E")}
 #lire.joue{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 3.500h5v17H5zM14 3.500h5v17h-5z'/%3E%3C/svg%3E")}
 #m1{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M14 5v14L4 12zM17 5h3v14h-3z'/%3E%3C/svg%3E")}
@@ -301,7 +302,7 @@ textarea::placeholder{color:#a8a8a8}
   <p data-en="Your notes move with it if you change it. Pick a folder Claude can read, otherwise it will ask you for access.">Tes notes suivent si tu changes. Choisis un dossier que Claude peut lire, sinon il te demandera l'accès.</p>
   <div class="chemin"><span id="ouNotes"></span><button id="changerNotes" data-en="Change">Changer</button></div>
   <h3 data-en="Where the app looks for your videos and images">Où l'app cherche tes vidéos et tes images</h3>
-  <p data-en="These folders and everything in them.">Ces dossiers et tout ce qu'ils contiennent.</p>
+  <p data-en="Only these folders, with everything inside them. Never the rest of your disks.">Seulement ces dossiers, avec tout ce qu'ils contiennent. Jamais le reste de tes disques.</p>
   <div id="ouChercher"></div>
   <button id="ajouterLieu" data-en="Add a folder">Ajouter un dossier</button>
   <div class="rang fin"><button class="fort" id="finReglages" data-en="Close">Fermer</button></div>
@@ -684,7 +685,8 @@ $('corbeille').onclick=()=>api('/api/bin',{}).catch(e=>toast(e.message))
 /* ---------- réglages ---------- */
 async function reglages(q,muet){ let r; try{ r=await api('/api/settings',q) }catch(e){ return toast(e.message,9000) }
   $('ouNotes').textContent=r.notes; const z=$('ouChercher'); z.textContent=''
-  for(const p of r.places){ const d=document.createElement('div'); d.className='chemin'; const s=document.createElement('span'); s.textContent=p; const b=document.createElement('button'); b.textContent=tr('Retirer','Remove'); b.disabled=r.places.length<2; b.onclick=()=>reglages({places:r.places.filter(x=>x!==p)}); d.append(s,b); z.append(d) }
+  for(const p of r.places){ const d=document.createElement('div'); d.className='chemin'; const s=document.createElement('span'); s.textContent=p; const b=document.createElement('button'); b.textContent=tr('Retirer','Remove'); b.disabled=r.places.length<2; b.onclick=()=>reglages({places:r.places.filter(x=>x!==p)})
+    const c=document.createElement('button'); c.textContent=tr('Changer','Change'); c.onclick=async()=>{ const n=await choisir(); if(n&&n!==p) reglages({places:[...new Set(r.places.map(x=>x===p?n:x))]}) }; d.append(s,c,b); z.append(d) }
   if(r.warn) toast(r.warn,12000); if(!muet&&!$('reglages').open) $('reglages').showModal(); lieux=r.places; if(q){ vus=''; lister() } }
 let lieux=[]
 const choisir=async()=>{ try{ return (await api('/api/folder',{})).path }catch(e){ toast(e.message) } }
