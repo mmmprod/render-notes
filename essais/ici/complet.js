@@ -104,7 +104,7 @@ async function jouer(nom, programme) {
     dit('notes ailleurs', await reglages({ notes: N })); dit('vieux numéro', await api('/api/save?id=' + b.id, doc(b, [])))
     dit('liste, notes ailleurs', l = await liste()); b = dit('rouvrir', await api('/api/open', { id: l.par['Rendus/rendu un.mp4'], win: 'w' })); if (b.refus) return vu
     dit('notes sur un autre disque', { ...await reglages({ notes: D }), warn: 'à lire à part' }); dit('liste, autre disque', l = await liste()); b = dit('rouvrir', await api('/api/open', { id: l.par['Rendus/rendu un.mp4'], win: 'w' }))
-    dit('retirer un dossier', await reglages({ places: [R] })); dit('dossier absent', await reglages({ places: [R, maison + '/Rendus/absent'] })); dit('plier', await reglages({ folded: { image: true } })); dit('montrer', [await api('/api/reveal?id=' + b.id, {}), await api('/api/bin', {})])
+    dit('retirer un dossier', { ...await reglages({ places: [R] }), warn: 'depuis la 2.9.4, l\'app dit que les notes restent : voir dossiers.js' }); dit('dossier absent', await reglages({ places: [R, maison + '/Rendus/absent'] })); dit('plier', await reglages({ folded: { image: true } })); dit('montrer', [await api('/api/reveal?id=' + b.id, {}), await api('/api/bin', {})])
     // le lendemain, sans Corbeille, et la fenêtre de Windows fermée sans rien choisir
     await arret(); ({ api, arret } = await lancer(programme, { ANNOTER_PICK: '', ANNOTER_BIN: '' }))
     dit('réglages, le lendemain', await reglages()); l = dit('liste, le lendemain', await liste()); dit('fenêtre refermée', await api('/api/open', { dialog: true, win: 'w' }))
