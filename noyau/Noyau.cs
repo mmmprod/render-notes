@@ -342,7 +342,7 @@ public sealed partial class Noyau
                     lock (verrou) vu = ouvert || vus.ContainsKey(e.Cle);
                     j.Cle("id").Texte(Inscrire(e.Chemin)); j.Cle("name").Texte(e.Nom); j.Cle("dir").Texte(Court(e.Dossier)); j.Cle("kind").Texte(genre);
                     j.Cle("size").Entier(e.Taille); j.Cle("mod").Entier(e.Modifie); j.Cle("notes").Entier(c?.Notes?.Count ?? 0); j.Cle("seen").Oui(vu); j.Cle("done").Oui(c?.Traite == true);
-                    if (c?.Moyenne is { } m) j.Cle("stars").Reel(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10); // même arrondi que dans NOTES.md
+                    if (c?.Moyenne is { } m) j.Cle("mean").Reel(Math.Round(m * 10, MidpointRounding.AwayFromZero) / 10); // même arrondi que dans NOTES.md
                     if (c?.Bilan is { Decision: not "" } g) j.Cle("decision").Texte(g.Decision);
                 }));
             j.Cle("total").Objet(() => { foreach (var g in tout.GroupBy(e => e.Genre)) j.Cle(g.Key).Entier(g.Count()); });

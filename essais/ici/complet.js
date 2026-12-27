@@ -58,7 +58,7 @@ async function lancer(programme, plus) {
 async function jouer(nom, programme) {
   preparer()
   const vu = []
-  const NEUF = ['done', 'noted', 'files', 'last'] // ce que la 2.1 dit en plus de la 1.5
+  const NEUF = ['done', 'noted', 'files', 'last', 'mean'] // ce que l'app dit en plus depuis la 1.5
   const ranger = v => Array.isArray(v) ? v.map(ranger) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter(k => nom === 'temoin' || !NEUF.includes(k)).sort().map(k => [k, k === 'mod' && v[k] > maintenant - 60 ? 'à l\'instant' : ranger(v[k])])) : v
   const dit = (quoi, v) => { v = ranger(v); vu.push([quoi, JSON.stringify(v, null, 1).replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d/g, 'DATE').replace(/Qualité graphique|Cohérence et logique|- (?:Suivi du prompt|Rendu du décor) : n\/a(?:\n|\\n)/g, m => m[0] === 'Q' ? 'Qualité du rendu' : m[0] === 'C' ? 'Cohérence' : '')]); return v }
   let { api, arret } = await lancer(programme, { ANNOTER_PICK: dehors, ANNOTER_BIN: corbeille })

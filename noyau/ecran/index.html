@@ -416,7 +416,7 @@ async function relire(){
       const de=it.id+' '+it.mod, deja=dessins.get(de), m=deja||document.createElement(k==='video'?'video':'img'); m.dataset.de=de // une vignette déjà dessinée est reprise : la liste se refait sans clignoter
       if(deja); else if(k==='video'){m.preload='metadata';m.muted=true;m.src='/media/'+it.id+'#t=1'}else{m.loading='lazy';m.alt='';m.src='/media/'+it.id}
       v.append(m)
-      if(it.decision||it.stars){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(it.stars){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,it.stars.toLocaleString(PAYS)) } v.append(a) }
+      if(it.decision||it.mean){ const a=document.createElement('span'); a.className='avis'; a.textContent=it.decision?CHOIX[it.decision]()+' ':''; if(it.mean){ const e=document.createElement('i'); e.textContent='★ '; a.append(e,it.mean.toLocaleString(PAYS)) } v.append(a) }
       const n=document.createElement('b'); n.textContent=it.name
       const s=document.createElement('small'); s.textContent=new Date(it.mod*1000).toLocaleString(PAYS,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', '+it.dir
       b.append(v,n,s)
@@ -462,7 +462,7 @@ function peindre(){ const n=coches.size, etat=reponses&&reponses.etat, servent=r
       (s?tr('C\'est écrit sur l\'image. ','The reason is on the image. '):'')+(reponses.partiel?tr('Je n\'ai pas pu lire tous tes textes.','I could not read all your texts.'):'')]
     :[prises(n)+(n>1?tr(' cochées',' selected'):tr(' cochée',' selected')),tr('Clique les autres. Maj + clic prend toutes celles entre les deux.','Click the others. Shift + click takes all the ones in between.')]
   $('choix').querySelector('b').textContent=dit; $('choix').querySelector('small').textContent=plus
-  $('choixOu').hidden=!!etat; $('choixNom').hidden=!!etat||n>1
+  $('choixOu').hidden=!!etat; $('choixNom').hidden=!!etat||n>1||!!(avant&&avant.cut) // un raccord commencé tient le plan 1 par son nom
   $('choixNon').textContent=etat?tr('Annuler','Cancel'):tr('Tout décocher','Clear selection'); $('choixNon').disabled=etat==='part'
   $('choixSauf').hidden=!(etat==='demande'&&s&&s<n); $('choixOui').classList.toggle('oui',$('choixSauf').hidden); $('choixSauf').textContent=n-s>1?tr('Jeter seulement les '+(n-s)+' autres','Discard only the other '+(n-s)):tr('Jeter seulement l\'autre','Discard only the other one')
   $('choixOui').hidden=!!etat&&etat!=='demande'; $('choixOui').textContent=etat&&n>1?tr('Jeter les ','Discard all ')+n:tr('Jeter ','Discard ')+prises(n) }
